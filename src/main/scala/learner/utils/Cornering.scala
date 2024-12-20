@@ -1,31 +1,46 @@
 package learner.utils
 
-class Cornering {
-
-}
-
 sealed class Corn
 
-case class ::[HL <: Corn, SO]() extends Corn
+case class :::[+A <: DireInt, +HL <: Corn]() extends Corn
 
 case class CU() extends Corn
 
-type SO = (? <: Dire, ? <: Int)
+type FlipDire[A <: DireInt] <: DireInt = A match {
+  case Fd[n] => Bd[n]
+  case Bd[n] => Fd[n]
+}
 
-type CS[D <: Dire, N <: Int] = CU :: (D, N)
+sealed class DireInt
+case class Fd[A <: Int]() extends DireInt
+case class Bd[A <: Int]() extends DireInt
 
-type test = CS[Fd, 10] :: (Bd, 10)
+type ::[A <: DireInt, B <: DireInt | Corn] <: Corn = B match {
+  case Corn => A ::: B
+  case DireInt => A ::: B ::: CU
+}
 
-sealed trait MorC[A <: Corn, B <: Corn]()
+trait CornSystem[A <: Corn, B <: Corn]{
+  type t[A <: Corn, B <: Corn] <:Corn = (A, B) match {
+    case (a ::: as, b ::: bs) => (FlipDire[a] ::: t[as, B]) | (b ::: t[A, bs])
+    case (a ::: as, CU) => (FlipDire[a] ::: t[as, CU])
+    case (CU, b ::: bs) => (b ::: t[CU, bs])
+    case (CU, CU) => CU
+  }
+  type base <: t[A,B]
+  def run : Corn2Comb[base]
 
-case class MorFd[A <: Int : toI, B <: Int : toI](f: Reals[A] => Reals[B]) extends MorC[CS[Fd, A], CS[Fd, B]]
+  def >>[C <: Corn](c: CornSystem[B,C]) ={
+    val run1: Corn2Comb[base] = this.run
+    val run2: Corn2Comb[c.base] = c.run
+  }
+}
 
-case class MorBd[A <: Int : toI, B <: Int : toI](f: Reals[A] => Reals[B]) extends MorC[CS[Bd, B], CS[Bd, A]]
+type Corn2Comb[A<: Corn] = A match {
+  case a ::: as => a match{
+    case Bd[n] => Reals[n] => Corn2Comb[as]
+    case Fd[n] => (Reals[n], Corn2Comb[as])
+  }
+  case CU => Reals[0]
+}
 
-case class CounitC[A <: Int : toI]() extends MorC[CS[Fd, A] :: (Bd, A), CU]
-
-case class UnitC[A <: Int : toI]() extends MorC[CU, CS[Fd, A] :: (Bd, A)]
-
-type Dire
-type Fd <: Dire
-type Bd <: Dire

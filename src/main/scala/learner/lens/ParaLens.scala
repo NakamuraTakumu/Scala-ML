@@ -4,11 +4,11 @@ import learner.lens.Lens
 import learner.utils.*
 import learner.utils.given
 
-trait ParaLens[P <: Int, A <: Int, B <: Int](using toI[P], toI[A], toI[B]) {
+trait ParaLens[P <: Int, A <: Int, B <: Int](using toI[P], toI[A], toI[B]) extends CornSystem[Fd[P+A] :: Bd[P+A], Fd[B] :: Bd[B]]{
   type paramT = P
   type inputT = A
   type outputT = B
-
+  override type base = Bd[P+A] :: Fd[B] :: Bd[B] :: Fd[P+A]
   def paramLength: Int = toI[P]
 
   def g(p: Reals[P], a: Reals[A]): Reals[B]
@@ -32,6 +32,18 @@ trait ParaLens[P <: Int, A <: Int, B <: Int](using toI[P], toI[A], toI[B]) {
   def appendReparam[Q <: Int](l: Lens[Q, P])(using toI[Q]): ParaLens[Q, A, B] = ParaLensReparam(this, l)
 
   def conversion[P2 <: Int : toI, A2 <: Int : toI, B2 <: Int : toI](using P =%= P2, A =%= A2, B =%= B2): ParaLens[P2, A2, B2] = this
+
+  override def run: Corn2Comb[Bd[P + A] :: Fd[B] :: Bd[B] :: Fd[P + A]] = {
+    type output = Reals[P+A] => (Reals[B], Reals[B] => (Reals[P+A], Reals[0]))
+    summon[output =:= Corn2Comb[base]]
+    (x: Reals[P+A]) => {
+      val (param,a) = x.split[P,A]
+      (g(param,a), (y: Reals[B]) => {
+        val (p2, a2) = p(param, a, y)
+        (p2 ++ a2, Reals.empty)
+      })
+    }
+  }
 }
 
 case class ParaLensComp[A <: Int : toI, B <: Int : toI, C <: Int : toI, P <: Int : toI, Q <: Int : toI](lab: ParaLens[P, A, B], lbc: ParaLens[Q, B, C]) extends ParaLens[Q + P, A, C] {

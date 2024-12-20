@@ -7,7 +7,7 @@ import scala.util.Random
 import learner.utils.given
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
 
-trait Lens[A <: Int, B <: Int](using toI[A], toI[B]) {
+trait Lens[A <: Int, B <: Int](using toI[A], toI[B]) extends CornSystem[Fd[A] :: Bd[A], Fd[B] :: Bd[B]]{
   def g(a: Reals[A]): Reals[B]
 
   def p(a: Reals[A], b: Reals[B]): Reals[A]
@@ -19,6 +19,14 @@ trait Lens[A <: Int, B <: Int](using toI[A], toI[B]) {
   def toPara: ParaLensObv[A, B] = ParaLensObv(this)
 
   def conversion[A2 <: Int : toI, B2 <: Int : toI](using A =%= A2, B =%= B2): Lens[A2, B2] = this
+
+  override type base = Bd[A] :: Fd[B] :: Bd[B] :: Fd[A]
+
+  override def run: Corn2Comb[base] = {
+    type output = Reals[A] => (Reals[B], Reals[B] => (Reals[A], Reals[0]))
+    summon[output =:= Corn2Comb[base]]
+    (x : Reals[A]) => (g(x), (y : Reals[B]) => (p(x,y), Reals.empty))
+  }
 }
 
 case class ParaLensObv[A <: Int : toI, B <: Int : toI](lab: Lens[A, B]) extends ParaLens[0, A, B] {
