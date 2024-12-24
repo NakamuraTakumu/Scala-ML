@@ -34,7 +34,7 @@ object TestRNNRone extends App {
     type M = 1
     type R = 1 //regression size
     type Mid = 50
-    type L = 25 //length of rnn
+    type L = 5 //length of rnn
     type B = 64 //batch size
     val builder: LearnerBuilder[Quadrupling] = new LearnerBuilder(QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
     val lb = builder.Learner
@@ -60,7 +60,7 @@ object TestRNNRone extends App {
     rnn = rnn.initialize_param(random)
     //rnn = rnn.readParams("/params/latest.params")
     //rnn.writeParams
-    val training = 100
+    val training = 1000
     val input_func: Double => Double = (x: Double) => Math.sin(x * Math.PI * 2d)
     val step_rnn = 1d / 100d
     Range(0, training).foreach(i => {

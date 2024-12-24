@@ -7,10 +7,14 @@ import scala.util.Random
 import learner.utils.given
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
 
-trait Lens[A <: Int, B <: Int](using toI[A], toI[B]) {
-  def g(a: Reals[A]): Reals[B]
+trait Lens[A <: Int, B <: Int](using toI[A], toI[B]){
+  def runner : Reals[A] => (Reals[B] , (Reals[B] => Reals[A])) = (a : Reals[A]) => {
+    (g(a), (b : Reals[B]) => p(a,b))
+  }
+  
+  def g(a: Reals[A]): Reals[B] = runner(a)._1
 
-  def p(a: Reals[A], b: Reals[B]): Reals[A]
+  def p(a: Reals[A], b: Reals[B]): Reals[A] = runner(a)._2.apply(b) 
 
   def >>[C <: Int](lbc: Lens[B, C])(using toI[C]): Lens[A, C] = LensComp(this, lbc)
 
@@ -28,24 +32,21 @@ case class ParaLensObv[A <: Int : toI, B <: Int : toI](lab: Lens[A, B]) extends 
 }
 
 case class LensComp[A <: Int : toI, B <: Int : toI, C <: Int : toI](lab: Lens[A, B], lbc: Lens[B, C]) extends Lens[A, C] {
-  override def g(a: Reals[A]): Reals[C] = lbc.g(lab.g(a))
-
-  override def p(a: Reals[A], c: Reals[C]): Reals[A] = {
-    val b = lab.g(a)
-    lab.p(a, lbc.p(b, c))
+  override def runner: Reals[A] => (Reals[C], Reals[C] => Reals[A]) = (a : Reals[A]) => {
+    val (b, atoB) = lab.runner(a)
+    val (c, btoC) = lbc.runner(b)
+    (c, atoB.compose(btoC))
   }
 }
 
 case class LensMonProd[A <: Int : toI, B <: Int : toI, C <: Int : toI, D <: Int : toI](lab: Lens[A, B], lcd: Lens[C, D]) extends Lens[A + C, B + D] {
-  override def g(a: Reals[A + C]): Reals[B + D] = Reals.prodWith(lab.g, lcd.g).apply(a)
-
-  override def p(a: Reals[A + C], b: Reals[B + D]): Reals[A + C] = {
-    var outa: Reals[A] = null
-    var outc: Reals[C] = null
-    Range(0, 2).foreach(i => {
-      if (i == 0) outa = lab.p(a.take[A], b.take[B])
-      else outc = lcd.p(a.takeRight[C], b.takeRight[D])
+  override def runner: Reals[A + C] => (Reals[B + D], Reals[B + D] => Reals[A + C]) = (ac : Reals[A+C]) => {
+    val (a,c) = ac.split[A,C]
+    val (b2, runnerB) = lab.runner(a)
+    val (d2, runnerD) = lcd.runner(c)
+    (b2 ++ d2, (bd : Reals[B+D]) => {
+      val (b, d) = bd.split[B, D]
+      runnerB(b)++ runnerD(d)
     })
-    outa ++ outc
   }
 }

@@ -49,22 +49,12 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
       Learner(this.arch.>>(learner.arch), m.mu[Q, P].apply(learner.params ++ this.params), r => learner.paraGen(r) ++ this.paraGen(r))
     }
 
-    //    def >>[Q <: Int : toI, L <: Int : toI, M2 <: Int : toI](using M2 =%= M)(learner: Learner[Q, M2, L]): Learner[Q + P, N, L] = {
-    //      val t: Learner[Q, M, L] = learner.conversion
-    //      this >> t
-    //    }
-
-
     def parallel[B <: Int : toI]: Learner[B * P, B * N, B * M] = {
       Learner(this.arch.parallel[B], m.mu_n[P, B].apply(this.params.times[B]), r => SizedArray.create[B, Reals[P]](_ => this.paraGen(r)).flatten)
     }
 
     def prodWith[C <: Int : toI, D <: Int : toI, Q <: Int : toI](learner: Learner[Q, C, D]): Learner[P + Q, N + C, M + D] = {
       Learner(this.arch.prodWith(learner.arch), m.mu[P, Q].apply(this.params ++ learner.params), r => this.paraGen(r) ++ learner.paraGen(r))
-    }
-
-    def prodWithSeq[C <: Int : toI, D <: Int : toI, Q <: Int : toI](learner: Learner[Q, C, D]): Learner[P + Q, N + C, M + D] = {
-      Learner(this.arch.prodWithSeq(learner.arch), m.mu[P, Q].apply(this.params ++ learner.params), r => this.paraGen(r) ++ learner.paraGen(r))
     }
 
     //学習前に済ませておく
@@ -84,7 +74,9 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
 
     def training(input: Reals[N], answer: Reals[M], times: Int): (Learner[P, N, M], Double) = {
       val starttime = System.currentTimeMillis
-      val (newparams, newinput, prediction) = learning_algo.calc(params, input, answer)
+      //val (newparams, newinput, prediction) = learning_algo.calc(params, input, answer)
+      val (prediction, remain) = learning_algo.runner(params, input)
+      val (newparams, newinput) = remain.apply(answer)
       val endtime = System.currentTimeMillis
       val loss_d = loss.apply[M].loss(prediction, answer) / toI[M]
       new Thread() {
@@ -209,12 +201,6 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
         }
       })
       val paramShared: Learner[P, R + (Length * N), Length * M + R] = recRNN.appendReparam(RdCopy[P, Length])
-      //      println("------------rnn")
-      //      println(toI[P])
-      //      println(recRNN.arch.paramLength)
-      //      println(paramShared.arch.paramLength)
-      //      println("-------------")
-
       val rnnStart: Learner[0, (Length * N), R + (Length * N)] = LrnrConst[R].prodWith(LrnrId[Length * N]).asInstanceOf
       val rnnEnd: Learner[0, (Length * M) + R, Length * N] = LrnrId[Length * M].prodWith(LrnrDiscard[R]).asInstanceOf
       (rnnStart >> paramShared >> rnnEnd).asInstanceOf[Learner[P, Length * N, Length * M]]
@@ -223,13 +209,27 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
 }
 
 object LearnerBuilder {
-
   def QuadraticErrorFA: losslens = new losslens {
     override def apply[A <: Int : toI]: LossLens[A] = QuadraticError[A]()
   }
 
   def gradientDescentFA(lr: Double): optimlens[Identity] = new optimlens[Identity] {
     override def apply[A <: Int : toI]: OptimizerLens[A, Identity] = GradientDescent(lr)
+  }
+
+  def identityOptimFA: optimlens[Identity] = new optimlens[Identity] {
+    import learner.lens.optimizer.given_MonoidalF_Identity
+    override def apply[A <: Int : toI]: OptimizerLens[A, Identity] = new OptimizerLens[A, Identity]{
+      override def getParam(p: Reals[Identity[A]]): Reals[A] = p
+
+      override def getState(p: Reals[Identity[A]]): Reals[Identity[A] - A] = Reals.empty.asInstanceOf
+
+      override def generateInitialState(): Reals[Identity[A] - A] = Reals.create(_ => 0).asInstanceOf
+
+      override def g(a: Reals[Identity[A]]): Reals[A] = a
+
+      override def p(a: Reals[Identity[A]], b: Reals[A]): Reals[Identity[A]] = b
+    }
   }
 
   def momentumFA(lr: Double, gamma: Double): optimlens[Doubling] = new optimlens[Doubling] {
