@@ -27,11 +27,16 @@ type losslens = ForallInt[({type H[A <: Int] = LossLens[A]})#H]
 type optimlens[S[_ <: Int] <: Int] = ForallInt[({type H[A <: Int] = OptimizerLens[A, S]})#H]
 
 class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlens[S])(using m: MonoidalF[S]) {
-  case class Learner[P <: Int : toI, N <: Int : toI, M <: Int : toI](arch: ParaLens[P, N, M], params: Reals[S[P]], paraGen: Random => Reals[P]) extends Lens[N, M] {
+  class Learner[N <: Int : toI, M <: Int : toI][(val arch: ParaLens[_, N, M], val params: Reals[S[arch.paramT]], val paraGen: Random => Reals[arch.paramT]) extends Lens[N, M] {
     val logger = LoggerFactory.getLogger(Learner.getClass)
-    type paramT = P
+    type paramT = arch.paramT
+    type P = arch.paramT
     type inputT = N
     type outputT = M
+
+    given toI[P] with {
+      override def v: Int = arch.paramLength
+    }
 
     def getOptimizerLens: OptimizerLens[P, S] = optim.apply[P]
 
@@ -41,30 +46,30 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
 
     def getParam: Reals[P] = getOptimizerLens.getParam(this.params)
 
-    def setParam(p: Reals[S[P]]) = new Learner[P, N, M](arch, p, paraGen)
+    def setParam(p: Reals[S[P]]) = new Learner[N, M](arch, p, paraGen)
 
     def getState: Reals[S[P] - P] = getOptimizerLens.getState(this.params)
 
-    def >>[Q <: Int : toI, L <: Int : toI](learner: Learner[Q, M, L]): Learner[Q + P, N, L] = {
-      Learner(this.arch.>>(learner.arch), m.mu[Q, P].apply(learner.params ++ this.params), r => learner.paraGen(r) ++ this.paraGen(r))
+    def >>[Q <: Int : toI, L <: Int : toI](learner: Learner[M, L])(using toI[learner.paramT]): Learner[N, L] = {
+      Learner[N,L](this.arch.>>(learner.arch), m.mu[learner.paramT, P].apply(learner.params ++ this.params), (r : Random) => learner.paraGen(r) ++ this.paraGen(r))
     }
 
-    def parallel[B <: Int : toI]: Learner[B * P, B * N, B * M] = {
+    def parallel[B <: Int : toI]: Learner[B * N, B * M] = {
       Learner(this.arch.parallel[B], m.mu_n[P, B].apply(this.params.times[B]), r => SizedArray.create[B, Reals[P]](_ => this.paraGen(r)).flatten)
     }
 
-    def prodWith[C <: Int : toI, D <: Int : toI, Q <: Int : toI](learner: Learner[Q, C, D]): Learner[P + Q, N + C, M + D] = {
+    def prodWith[C <: Int : toI, D <: Int : toI, Q <: Int : toI](learner: Learner[C, D]): Learner[N + C, M + D] = {
       Learner(this.arch.prodWith(learner.arch), m.mu[P, Q].apply(this.params ++ learner.params), r => this.paraGen(r) ++ learner.paraGen(r))
     }
 
     //学習前に済ませておく
-    def appendReparam[Q <: Int : toI](lens: InitialParaPropagateLens[Q, P]): Learner[Q, N, M] = {
+    def appendReparam[Q <: Int : toI](lens: InitialParaPropagateLens[Q, P]): Learner[N, M] = {
       Learner(arch.appendReparam(lens),
         (optim.apply[Q].generateInitialState() ++ lens.propagateInitialParam(getParam)).asInstanceOf[Reals[S[Q]]],
         x => lens.propagateInitialParam(paraGen(x)))
     }
 
-    def initialize_param(random: Random): Learner[P, N, M] = {
+    def initialize_param(random: Random): Learner[N, M] = {
       Learner(arch, (getOptimizerLens.generateInitialState() ++ paraGen(random)).asInstanceOf[Reals[S[P]]], paraGen)
     }
 
@@ -72,7 +77,7 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
       arch.g(getParam, a)
     }
 
-    def training(input: Reals[N], answer: Reals[M], times: Int): (Learner[P, N, M], Double) = {
+    def training(input: Reals[N], answer: Reals[M], times: Int): (Learner[N, M], Double) = {
       val starttime = System.currentTimeMillis
       //val (newparams, newinput, prediction) = learning_algo.calc(params, input, answer)
       val (prediction, remain) = learning_algo.runner(params, input)
@@ -123,7 +128,7 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
 
     }
 
-    def readParams(name: String): Learner[P, N, M] = {
+    def readParams(name: String): Learner[N, M] = {
       val currentDir = System.getProperty("user.dir")
       val file = new FileInputStream(currentDir + name)
       val bytes = file.readAllBytes()
@@ -148,30 +153,30 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
       writeParams("Param-" + params.length + "-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss")))
     }
 
-    def conversion[P2 <: Int : toI, N2 <: Int : toI, M2 <: Int : toI](using P =%= P2, N =%= N2, M =%= M2): Learner[P2, N2, M2] = this
+    def conversion[N2 <: Int : toI, M2 <: Int : toI](using N =%= N2, M =%= M2): Learner[N2, M2] = this
   }
 
-  given learnerConv[P <: Int : toI, N <: Int : toI, M <: Int : toI, P2 <: Int : toI, N2 <: Int : toI, M2 <: Int : toI](using P =%= P2, N =%= N2, M =%= M2)
-  : Conversion[Learner[P, N, M], Learner[P2, N2, M2]] with
-    def apply(l: Learner[P, N, M]): Learner[P2, N2, M2] = l.asInstanceOf[Learner[P2, N2, M2]]
+  given learnerConv[N <: Int : toI, M <: Int : toI, N2 <: Int : toI, M2 <: Int : toI](using N =%= N2, M =%= M2)
+  : Conversion[Learner[N, M], Learner[N2, M2]] with
+    def apply(l: Learner[N, M]): Learner[N2, M2] = l.asInstanceOf[Learner[N2, M2]]
   object Learner {
-    def apply[P <: Int : toI, N <: Int : toI, M <: Int : toI, PL <: ParaLens[P, N, M]](arch: PL, paraGen: Random => Reals[P]): Learner[P, N, M] = new Learner(arch, Reals.createSeq[S[P]](_ => 0), paraGen)
+    def apply[N <: Int : toI, M <: Int : toI](arch: ParaLens[_, N, M], paraGen: Random => Reals[arch.paramT]): Learner[N, M] = new Learner(arch, Reals.createSeq[S[arch.paramT]](_ => 0), paraGen)
 
     //def apply[N <: Int : toI, M <: Int : toI](arch: ParaLens[0,N,M]): Learner[0, N, M] = new Learner(arch, Reals.empty.asInstanceOf[Reals[S[0]]], _ => Reals.empty)
-    def apply[N <: Int : toI, M <: Int : toI](arch: Lens[N, M]): Learner[0, N, M] = new Learner(arch.toPara, Reals.empty.asInstanceOf[Reals[S[0]]], _ => Reals.empty)
+    def obv[N <: Int : toI, M <: Int : toI](arch: Lens[N, M]): Learner[N, M] = new Learner(arch.toPara, Reals.empty.asInstanceOf[Reals[S[0]]], _ => Reals.empty)
 
-    def LrnrMultMatrixPar[B <: Int : toI, N <: Int : toI, M <: Int : toI]: Learner[N * M, B * N, B * M] =
+    def LrnrMultMatrixPar[B <: Int : toI, N <: Int : toI, M <: Int : toI]: Learner[B * N, B * M] =
       Learner(RdMultMatrixPar[B, N, M](), rnd => Reals[B * (N * M)](Array.fill(toI[B] * toI[N] * toI[M])(rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble)) *))
         .appendReparam(RdCopy[N * M, B](true))
 
-    def LrnrAddvec[N <: Int : toI]: Learner[N, N, N] = Learner(RdVecAdd[N](), rnd => Reals[N](Array.fill(toI[N])(rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble)) *))
+    def LrnrAddvec[N <: Int : toI]: Learner[N, N] = Learner(RdVecAdd[N](), rnd => Reals[N](Array.fill(toI[N])(rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble)) *))
 
-    def LrnrAddvecPar[B <: Int : toI, N <: Int : toI]: Learner[N, B * N, B * N] = Learner(RdVecAdd[B * N](), rnd => Reals[B * N](Array.fill(toI[B] * toI[N])(rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble)) *))
+    def LrnrAddvecPar[B <: Int : toI, N <: Int : toI]: Learner[B * N, B * N] = Learner(RdVecAdd[B * N](), rnd => Reals[B * N](Array.fill(toI[B] * toI[N])(rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble)) *))
       .appendReparam(RdCopy[N, B](true))
 
-    def LrnrReLU[N <: Int : toI]: Learner[0, N, N] = Learner(RdReLU[N]())
+    def LrnrReLU[N <: Int : toI]: Learner[N, N] = Learner(RdReLU[N]())
 
-    def LrnrTanh[N <: Int : toI]: Learner[0, N, N] = Learner(RdTanh[N]())
+    def LrnrTanh[N <: Int : toI]: Learner[N, N] = Learner(RdTanh[N]())
 
     def LrnrId[N <: Int : toI] = Learner(LensId[N]())
 
@@ -190,21 +195,21 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
     def LrnrLayerNonePar[B <: Int : toI, N <: Int : toI, M <: Int : toI] = Learner.LrnrMultMatrixPar[B, N, M] >> Learner.LrnrAddvecPar[B, M]
 
 
-    def RNN[N <: Int : toI, M <: Int : toI, Length <: Int : toI, R <: Int : toI, P <: Int : toI](nn: Learner[P, R + N, M + R]): Learner[P, Length * N, Length * M] = {
-      type rnnT[I <: Int] = Learner[I * P, R + (I * N), (I * M) + R]
-      val recRNN: rnnT[Length] = toI.rec[Length, rnnT](LrnrId[R], new indT[rnnT] {
-        override def apply[I <: Int : toI]: rnnT[I] => rnnT[int.S[I]] = x => {
-          val t: Learner[I * P, R + (int.S[I] * N), I * M + (R + N)] = x.prodWith(LrnrId[N]).asInstanceOf
-          val t2: Learner[P, I * M + (R + N), I * M + (M + R)] = LrnrId[I * M].prodWith(nn)
-          val rnn: Learner[int.S[I] * P, R + (int.S[I] * N), (int.S[I] * M) + R] = (t >> t2).asInstanceOf
-          rnn
-        }
-      })
-      val paramShared: Learner[P, R + (Length * N), Length * M + R] = recRNN.appendReparam(RdCopy[P, Length])
-      val rnnStart: Learner[0, (Length * N), R + (Length * N)] = LrnrConst[R].prodWith(LrnrId[Length * N]).asInstanceOf
-      val rnnEnd: Learner[0, (Length * M) + R, Length * N] = LrnrId[Length * M].prodWith(LrnrDiscard[R]).asInstanceOf
-      (rnnStart >> paramShared >> rnnEnd).asInstanceOf[Learner[P, Length * N, Length * M]]
-    }
+//    def RNN[N <: Int : toI, M <: Int : toI, Length <: Int : toI, R <: Int : toI, P <: Int : toI](nn: Learner[P, R + N, M + R]): Learner[P, Length * N, Length * M] = {
+//      type rnnT[I <: Int] = Learner[I * P, R + (I * N), (I * M) + R]
+//      val recRNN: rnnT[Length] = toI.rec[Length, rnnT](LrnrId[R], new indT[rnnT] {
+//        override def apply[I <: Int : toI]: rnnT[I] => rnnT[int.S[I]] = x => {
+//          val t: Learner[I * P, R + (int.S[I] * N), I * M + (R + N)] = x.prodWith(LrnrId[N]).asInstanceOf
+//          val t2: Learner[P, I * M + (R + N), I * M + (M + R)] = LrnrId[I * M].prodWith(nn)
+//          val rnn: Learner[int.S[I] * P, R + (int.S[I] * N), (int.S[I] * M) + R] = (t >> t2).asInstanceOf
+//          rnn
+//        }
+//      })
+//      val paramShared: Learner[P, R + (Length * N), Length * M + R] = recRNN.appendReparam(RdCopy[P, Length])
+//      val rnnStart: Learner[0, (Length * N), R + (Length * N)] = LrnrConst[R].prodWith(LrnrId[Length * N]).asInstanceOf
+//      val rnnEnd: Learner[0, (Length * M) + R, Length * N] = LrnrId[Length * M].prodWith(LrnrDiscard[R]).asInstanceOf
+//      (rnnStart >> paramShared >> rnnEnd).asInstanceOf[Learner[P, Length * N, Length * M]]
+//    }
   }
 }
 
