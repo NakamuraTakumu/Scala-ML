@@ -75,8 +75,8 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
     def training(input: Reals[N], answer: Reals[M], times: Int): (Learner[P, N, M], Double) = {
       val starttime = System.currentTimeMillis
       //val (newparams, newinput, prediction) = learning_algo.calc(params, input, answer)
-      val (prediction, remain) = learning_algo.runner(params, input)
-      val (newparams, newinput) = remain.apply(answer)
+      val (prediction, remain) = learning_algo.runner(params++ input)
+      val (newparams, newinput) = remain(answer).split[S[P],N]
       val endtime = System.currentTimeMillis
       val loss_d = loss.apply[M].loss(prediction, answer) / toI[M]
       new Thread() {
@@ -220,15 +220,15 @@ object LearnerBuilder {
   def identityOptimFA: optimlens[Identity] = new optimlens[Identity] {
     import learner.lens.optimizer.given_MonoidalF_Identity
     override def apply[A <: Int : toI]: OptimizerLens[A, Identity] = new OptimizerLens[A, Identity]{
-      override def getParam(p: Reals[Identity[A]]): Reals[A] = p
+      override def getParam(p: Reals[A]): Reals[A] = p
 
-      override def getState(p: Reals[Identity[A]]): Reals[Identity[A] - A] = Reals.empty.asInstanceOf
+      override def getState(p: Reals[A]): Reals[A - A] = Reals.empty.asInstanceOf
 
-      override def generateInitialState(): Reals[Identity[A] - A] = Reals.create(_ => 0).asInstanceOf
+      override def generateInitialState(): Reals[A - A] = Reals.empty.asInstanceOf
 
-      override def g(a: Reals[Identity[A]]): Reals[A] = a
+      override def g(a: Reals[A]): Reals[A] = a
 
-      override def p(a: Reals[Identity[A]], b: Reals[A]): Reals[Identity[A]] = b
+      override def p(a: Reals[A], b: Reals[A]): Reals[A] = b
     }
   }
 

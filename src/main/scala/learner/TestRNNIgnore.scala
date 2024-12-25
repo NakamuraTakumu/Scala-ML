@@ -1,8 +1,9 @@
 package learner
 
 import com.aparapi.internal.kernel.KernelManager
-import learner.LearnerBuilder.{IdentityOptimFA, QuadraticErrorFA, adamFA, gradientDescentFA, identityOptimFA}
-import learner.lens.optimizer.{GradientDescent, Quadrupling, given_MonoidalF_Identity, given_MonoidalF_Quadrupling}
+import learner.LearnerBuilder.{QuadraticErrorFA, adamFA, gradientDescentFA, identityOptimFA}
+import learner.lens.loss.QuadraticError
+import learner.lens.optimizer.{Adam, GradientDescent, Quadrupling, given_MonoidalF_Identity, given_MonoidalF_Quadrupling}
 import learner.lens.rd.RdCopy
 import learner.lens.{LensTranspose, LensUnzip, LensZip}
 import learner.utils.=%=.given
@@ -31,17 +32,18 @@ object TestRNNIgnore extends App {
   def RNNtest() = {
     type N = 1
     type M = 1
-    type R = 50 //regression size
-    type L = 25 //length of rnn
-    type B = 64 //batch size
+    type R = 5//50 //regression size
+    type L = 5//25 //length of rnn
+    type B = 10//64 //batch size
     val builder: LearnerBuilder[Quadrupling] = new LearnerBuilder(QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
     val lb = builder.Learner
 
     def constructLearner[N <: Int : toI, M <: Int : toI, R <: Int : toI, L <: Int : toI, B <: Int : toI](): (builder.Learner[?, L * (B * N), B * M]) = {
       val layer1: builder.Learner[?, (B * R) + (B * N), (B * M) + (B * R)] =
         (lb(LensZip[B, R, N]()) >> lb.LrnrLayerTanhPar[B, R + N, M + R] >> lb(LensUnzip[B, M, R]()))
+//      val layer12: builder.Learner[0 + (0 + (M + R + (R + N * (M + R))) + 0), B * R + (B * N), B * M + (B * R)] =
+//          (lb(LensZip[B, R, N]()) >> lb.LrnrLayerTanhPar[B, R + N, M + R] >> lb(LensUnzip[B, M, R]()))
       type P = layer1.paramT
-
       given toI[P] with {
         override def v: Int = layer1.arch.paramLength
       }
@@ -60,31 +62,86 @@ object TestRNNIgnore extends App {
     val training = 1000
     val input_func: Double => Double = (x: Double) => Math.sin(x * Math.PI * 2d)
     val step_rnn = 1d / 100d
-    Range(0, training).foreach(i => {
-//      val input: Reals[L * (B * N)] = starts.flatMap(start => Reals.createSeq[L](j => input_func(start + j * step_rnn))).transpose[B, L]
-//      val answer: SizedArray[B, Double] = starts.map(start => input_func(start + toI[L] * step_rnn))
-      //rnn.testAutomaticDiff(0.0001, input,answer)
 
-      val withoutOptim = new LearnerBuilder(QuadraticErrorFA, identityOptimFA)
-      val lb_o = withoutOptim.Learner
+    val withoutOptim = new LearnerBuilder(QuadraticErrorFA, identityOptimFA)
+    val lb_o = withoutOptim.Learner
 
-      var regression : Reals[B*R] = Reals.create(_=>0)
+    type IgnrT = (B * R) + (B * N)
+    type P1 = 0 + (M + ((R + N) * M)) + 0
+    type P2 = 0 + (R + ((R + N) * R)) + 0
+    type Out1 = B * M
+    type Out2 = B * R
+    val nn_1: withoutOptim.Learner[P1, IgnrT, Out1] = lb_o(LensZip[B, R, N]()) >> lb_o.LrnrLayerTanhPar[B, R + N, M]
+    val nn_2: withoutOptim.Learner[P2, IgnrT, Out2] = lb_o(LensZip[B, R, N]()) >> lb_o.LrnrLayerTanhPar[B, R + N, R]
+//    val nn_1: builder.Learner[P1, IgnrT, Out1] = lb(LensZip[B, R, N]()) >> lb.LrnrLayerTanhPar[B, R + N, M]
+//    val nn_2: builder.Learner[P2, IgnrT, Out2] = lb(LensZip[B, R, N]()) >> lb.LrnrLayerTanhPar[B, R + N, R]
+    //learnerのrunnerだが、パラメータ関連の操作は行わない
+    val runner1: Reals[P1 + IgnrT] => (Reals[Out1], Reals[Out1] => Reals[P1 + IgnrT]) = nn_1.learning_algo.runner
+    val runner2: Reals[P2 + IgnrT] => (Reals[Out2], Reals[Out2] => Reals[P2 + IgnrT]) = nn_2.learning_algo.runner
+    val igrn: Reals[P1 + IgnrT] => (Reals[P1 + IgnrT], Reals[P1 + IgnrT] => (Reals[P1 + IgnrT], Reals[P2] => (Reals[P2 + IgnrT], Reals[P2 + IgnrT] => Reals[P2]))) = Ignoring[IgnrT, P1, P2]().runner
 
-      type P1 = 0 + (M + ((R + N) * M)) + 0
-      type P2 = 0 + (R + ((R + N) * R)) + 0
-      val nn_1: withoutOptim.Learner[P1, (B * R) + (B * N), B * M] = lb_o(LensZip[B, R, N]()) >> lb_o.LrnrLayerTanhPar[B, R + N, M]
-      val nn_2: withoutOptim.Learner[P2, (B * R) + (B * N), B * R] = lb_o(LensZip[B, R, N]()) >> lb_o.LrnrLayerTanhPar[B, R + N, R]
-      val starts = Reals.create[B](_ => random.nextDouble())
-      Range(0,toI[L]).foreach(j => {
-        val input_l : Reals[B * N] = Reals.create[B](b => starts(b) + j * step_rnn).asInstanceOf
-        val answer_l: Reals[B * M] = Reals.create[B](b => starts(b) + (j + 1) * step_rnn).asInstanceOf
-        val b = nn_1.learning_algo.g(nn_1.params, regression ++ input_l)
-        val r = nn_2.learning_algo.g(nn_2.params, regression ++ input_l)
-
-        val (p1, back1) = nn_1.learning_algo.p(nn_1.params, regression ++ input_l, answer_l)
-        val (p2, back2) = nn_2.learning_algo.p(nn_2.params, regression ++ input_l, r)
+    val runner: Reals[P1 + IgnrT] => (Reals[Out1], Reals[Out1] => (Reals[P1 + IgnrT], Reals[P2] => (Reals[Out2], Reals[Out2] => Reals[P2]))) = parainput => {
+      val (predict1, remain) = runner1(parainput)
+      (predict1, answer => {
+        val modifiedParam1Input = remain(answer)
+        (modifiedParam1Input, param2 => {
+          val (modifiedParam1, modifiedInput) = modifiedParam1Input.split[P1, IgnrT]
+          val (predict2, remain2) = runner2(param2 ++ modifiedInput)
+          (predict2, answer2 => {
+            val (modifiedParam2, modifiedInput2) = remain2(answer2).split[P2, IgnrT]
+            modifiedParam2
+          })
+        })
       })
-      rnn = result._1
+    }
+    val forgetDependency: (Reals[P1], Reals[P2], Reals[B * N], Reals[B * M]) => Reals[B * R] => (Reals[Out2], Reals[B * R] => (Reals[B * R], Reals[P1], Reals[P2], Double)) = (param1 : Reals[P1], param2 : Reals[P2], input : Reals[B*N], answer1 : Reals[B*M]) =>{
+      val forgottenRunner = (rec : Reals[B*R]) => {
+        val (t1, t2) = runner(param1 ++ rec ++ input)
+        val loss = QuadraticError[Out1]().loss(t1, answer1)
+        val (modifiedParam1Input, remain1) = t2(answer1)
+        val (modifiedParam1, modifiedRecInput1) = modifiedParam1Input.split[P1, IgnrT]
+        val (modifiedRec, modifiedInput) = modifiedRecInput1.split[B * R, B * N]
+        val (updatedRec, remain2) = remain1(param2)
+        (updatedRec, (answer2 : Reals[B*R]) =>{
+          val modifiedParam2 = remain2(answer2)
+          (modifiedRec, modifiedParam1, modifiedParam2, loss)
+        })
+      }
+      forgottenRunner
+    }
+    var param1 = nn_1.params
+    var param2 = nn_2.params
+    var state1 = Reals.create[Quadrupling[P1] - P1](_ =>0 )
+    var state2 = Reals.create[Quadrupling[P2] - P2](_ => 0)
+
+    val adamP1 = Adam[P1](lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8))
+    val adamP2 = Adam[P2](lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8))
+
+    Range(0, training).foreach(i => {
+      val starts = Reals.create[B](_ => random.nextDouble())
+      def train : (Int, Reals[B*R]) => (Reals[B*R], Reals[P1], Reals[P2], Double) = (len: Int, rec : Reals[B*R]) => {
+        if (len == 0){
+          (rec, Reals.create[P1](_ => 0), Reals.create[P2](_ => 0), 0)
+        }else {
+          val inputs: Reals[B * N] = Reals.create(b => starts(b) + len * step_rnn)
+          val outputs: Reals[B * M] = Reals.create(b => starts(b) + (len + 1) * step_rnn)
+          val learner: Reals[B * R] => (Reals[Out2], Reals[B * R] => (Reals[B * R], Reals[P1], Reals[P2], Double)) = forgetDependency(param1, param2, inputs, outputs)
+          val (updatedRec, remain) = learner(rec)
+          val (answerRec, accumGrad1, accumGrad2, lossAcc) = train(len - 1, updatedRec)
+          val (outputRec, grad1, grad2, loss) = remain(answerRec)
+          (outputRec, Matrix.addVec(accumGrad1, grad1, b_sc = 1.0 / toI[L]), Matrix.addVec(accumGrad2, grad2, b_sc = 1.0 / toI[L]), lossAcc + (loss / toI[B] / toI[L]))
+        }
+      }
+      val (_, grad1, grad2, loss) = train(toI[L], Reals.create(_ => 0))
+      println("loss:" + loss)
+      given asmp1 : (Quadrupling[P1] - P1 + P1 =%= Quadrupling[P1]) with {}
+      given asmp2 : (Quadrupling[P2] - P2 + P2 =%= Quadrupling[P2]) with {}
+      val (newState1, newParam1) = adamP1.p((state1 ++ param1).asInstanceOf, grad1).split[Quadrupling[P1]-P1, P1]
+      val (newState2, newParam2) = adamP2.p((state2 ++ param2).asInstanceOf, grad2).split[Quadrupling[P2] - P2, P2]
+      state1 = newState1
+      state2 = newState2
+      param1 = newParam1
+      param2 = newParam2
     })
 
     val frame = new JFrame()
