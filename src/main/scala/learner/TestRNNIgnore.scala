@@ -3,7 +3,7 @@ package learner
 import com.aparapi.internal.kernel.KernelManager
 import learner.LearnerBuilder.{QuadraticErrorFA, adamFA, gradientDescentFA, identityOptimFA}
 import learner.lens.loss.QuadraticError
-import learner.lens.optimizer.{Adam, GradientDescent, Quadrupling, given_MonoidalF_Identity, given_MonoidalF_Quadrupling}
+import learner.lens.optimizer.{Adam, GradientDescent, Identity, Quadrupling, given_MonoidalF_Identity, given_MonoidalF_Quadrupling}
 import learner.lens.rd.RdCopy
 import learner.lens.{LensTranspose, LensUnzip, LensZip}
 import learner.utils.=%=.given
@@ -28,6 +28,34 @@ import scala.util.Random
 
 object TestRNNIgnore extends App {
   RNNtest()
+//
+//  val withoutOptim = new LearnerBuilder(QuadraticErrorFA, identityOptimFA)
+//  val ignoring = Ignoring[10, 10, 10, Identity](withoutOptim)
+//  val runner_ig = ignoring.runner
+//  val runner_no = ignoring.runner_default
+//  val param1 = Reals.create[10](_ => 1)
+//  val param2 = Reals.create[10](_ => 2)
+//  val input = Reals.create[10](_ => 3)
+//  val modparam1 = Reals.create[10](_ => 4)
+//  val modparam2 = Reals.create[10](_ => 5)
+//  val modinput = Reals.create[10](_ => 6)
+//  val mod2input = Reals.create[10](_ => 7)
+//
+//  val t_ig_1 = runner_ig(param2 ++ param1 ++ input)
+//  val t_no_1 = runner_no(param2 ++ param1 ++ input)
+//  println(t_ig_1._1)
+//  println(t_no_1._1)
+//
+//  val t_ig_2 = t_ig_1._2(modparam1 ++ modinput)
+//  val t_no_2 = t_no_1._2(modparam1 ++ modinput)
+//  println(t_ig_2._1)
+//  println(t_no_2._1)
+//
+//  val t_ig_3 = t_ig_2._2(modparam2 ++ mod2input)
+//  val t_no_3 = t_no_2._2(modparam2 ++ mod2input)
+//
+//  println(t_ig_3)
+//  println(t_no_3)
 
   def RNNtest() = {
     type N = 1
@@ -71,39 +99,38 @@ object TestRNNIgnore extends App {
     type P2 = 0 + (R + ((R + N) * R)) + 0
     type Out1 = B * M
     type Out2 = B * R
-    val nn_1: withoutOptim.Learner[P1, IgnrT, Out1] = lb_o(LensZip[B, R, N]()) >> lb_o.LrnrLayerTanhPar[B, R + N, M]
-    val nn_2: withoutOptim.Learner[P2, IgnrT, Out2] = lb_o(LensZip[B, R, N]()) >> lb_o.LrnrLayerTanhPar[B, R + N, R]
+    val nn_1: withoutOptim.Learner[P1, IgnrT, Out1] = (lb_o(LensZip[B, R, N]()) >> lb_o.LrnrLayerTanhPar[B, R + N, M]).initialize_param(random)
+    val nn_2: withoutOptim.Learner[P2, IgnrT, Out2] = (lb_o(LensZip[B, R, N]()) >> lb_o.LrnrLayerTanhPar[B, R + N, R]).initialize_param(random)
 //    val nn_1: builder.Learner[P1, IgnrT, Out1] = lb(LensZip[B, R, N]()) >> lb.LrnrLayerTanhPar[B, R + N, M]
 //    val nn_2: builder.Learner[P2, IgnrT, Out2] = lb(LensZip[B, R, N]()) >> lb.LrnrLayerTanhPar[B, R + N, R]
     //learnerのrunnerだが、パラメータ関連の操作は行わない
     val runner1: Reals[P1 + IgnrT] => (Reals[Out1], Reals[Out1] => Reals[P1 + IgnrT]) = nn_1.learning_algo.runner
     val runner2: Reals[P2 + IgnrT] => (Reals[Out2], Reals[Out2] => Reals[P2 + IgnrT]) = nn_2.learning_algo.runner
-    val igrn: Reals[P1 + IgnrT] => (Reals[P1 + IgnrT], Reals[P1 + IgnrT] => (Reals[P1 + IgnrT], Reals[P2] => (Reals[P2 + IgnrT], Reals[P2 + IgnrT] => Reals[P2]))) = Ignoring[IgnrT, P1, P2]().runner
+    //val ignr: Reals[P2 + P1 + IgnrT] => (Reals[P1 + IgnrT], Reals[P1 + IgnrT] => (Reals[P2 + IgnrT], Reals[P2 + IgnrT] => Reals[P2 + P1 + IgnrT])) = Ignoring[IgnrT, P1, P2, Identity](withoutOptim).runner
+    val ignr: Reals[P2 + P1 + IgnrT] => (Reals[P1 + IgnrT], Reals[P1 + IgnrT] => (Reals[P2 + IgnrT], Reals[P2 + IgnrT] => Reals[P2 + P1 + IgnrT])) = Ignoring[IgnrT, P1, P2, Identity](withoutOptim).runner
 
-    val runner: Reals[P1 + IgnrT] => (Reals[Out1], Reals[Out1] => (Reals[P1 + IgnrT], Reals[P2] => (Reals[Out2], Reals[Out2] => Reals[P2]))) = parainput => {
-      val (predict1, remain) = runner1(parainput)
-      (predict1, answer => {
-        val modifiedParam1Input = remain(answer)
-        (modifiedParam1Input, param2 => {
-          val (modifiedParam1, modifiedInput) = modifiedParam1Input.split[P1, IgnrT]
-          val (predict2, remain2) = runner2(param2 ++ modifiedInput)
-          (predict2, answer2 => {
-            val (modifiedParam2, modifiedInput2) = remain2(answer2).split[P2, IgnrT]
-            modifiedParam2
-          })
+    val runner:  Reals[P2 + P1 + IgnrT] => (Reals[Out1], Reals[Out1] => (Reals[Out2], Reals[Out2] => Reals[P2 + P1 + IgnrT])) = param12input => {
+      val (param1Input, remain) = ignr(param12input)
+      val (output1, runner1_remain) = runner1(param1Input)
+      (output1, (modifiedOutput1 : Reals[Out1]) =>{
+        val (param2input, remain2) = remain(runner1_remain(modifiedOutput1))
+        val (output2, runner2_remain) = runner2(param2input)
+        (output2, (modifiedOutput2 : Reals[Out2]) => {
+          remain2(runner2_remain(modifiedOutput2))
         })
       })
     }
-    val forgetDependency: (Reals[P1], Reals[P2], Reals[B * N], Reals[B * M]) => Reals[B * R] => (Reals[Out2], Reals[B * R] => (Reals[B * R], Reals[P1], Reals[P2], Double)) = (param1 : Reals[P1], param2 : Reals[P2], input : Reals[B*N], answer1 : Reals[B*M]) =>{
+    val forgetDependency: (Reals[P1], Reals[P2], Reals[B * N], Reals[B * M]) => Reals[B * R] => (Reals[B*R], Reals[B * R] => (Reals[B * R], Reals[P1], Reals[P2], Double))
+      = (param1 : Reals[P1], param2 : Reals[P2], input : Reals[B*N], answer1 : Reals[B*M]) =>{
       val forgottenRunner = (rec : Reals[B*R]) => {
-        val (t1, t2) = runner(param1 ++ rec ++ input)
-        val loss = QuadraticError[Out1]().loss(t1, answer1)
-        val (modifiedParam1Input, remain1) = t2(answer1)
-        val (modifiedParam1, modifiedRecInput1) = modifiedParam1Input.split[P1, IgnrT]
-        val (modifiedRec, modifiedInput) = modifiedRecInput1.split[B * R, B * N]
-        val (updatedRec, remain2) = remain1(param2)
-        (updatedRec, (answer2 : Reals[B*R]) =>{
-          val modifiedParam2 = remain2(answer2)
+        val (output1, t2) = runner(param2 ++ param1 ++ rec ++ input)
+        val loss = QuadraticError[Out1]().loss(output1, answer1)
+        val (output2, remain1) = t2(answer1)
+        (output2, (answerRec : Reals[B*R]) => {
+          val modifiedParam21Input = remain1(answerRec)
+          val (modifiedParam2, modifiedParam1Input) = modifiedParam21Input.split[P2, P1+IgnrT]
+          val (modifiedParam1, modifiedInput) = modifiedParam1Input.split[P1, IgnrT]
+          val (modifiedRec, modifiedI) = modifiedInput.split[B*R, B*N]
           (modifiedRec, modifiedParam1, modifiedParam2, loss)
         })
       }
@@ -133,7 +160,7 @@ object TestRNNIgnore extends App {
         }
       }
       val (_, grad1, grad2, loss) = train(toI[L], Reals.create(_ => 0))
-      println("loss:" + loss)
+      println(i +"," + loss)
       given asmp1 : (Quadrupling[P1] - P1 + P1 =%= Quadrupling[P1]) with {}
       given asmp2 : (Quadrupling[P2] - P2 + P2 =%= Quadrupling[P2]) with {}
       val (newState1, newParam1) = adamP1.p((state1 ++ param1).asInstanceOf, grad1).split[Quadrupling[P1]-P1, P1]
@@ -142,54 +169,9 @@ object TestRNNIgnore extends App {
       state2 = newState2
       param1 = newParam1
       param2 = newParam2
+//      println(param1)
+//      println(param2)
     })
-
-    val frame = new JFrame()
-    frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE)
-    frame.setBounds(10, 10, 500, 500)
-    frame.setTitle("グラフサンプル")
-
-    val start = 0
-    val end = 2
-    val samples = 1000
-
-    val series_ans = new XYSeries("ans")
-    val series_pred = new XYSeries("pred")
-
-    var rnn_single: builder.Learner[?, L * (1 * N), 1 * M] = constructLearner[N, M, R, L, 1]()
-
-    rnn_single = rnn_single.setParam(rnn.params.asInstanceOf)
-    var input_plot = Reals.createSeq[L](j => {
-      input_func(0 + step_rnn * j)
-    })
-
-    println(input_plot)
-
-    for (i <- 0 until samples) {
-      val x = step_rnn * i
-      val output: Reals[1] = rnn_single.predict(input_plot).conversion
-      println(output(0))
-      series_ans.add(x, input_func(x))
-      series_pred.add(x + toI[L] * step_rnn, output(0))
-      input_plot = (input_plot.takeRight[L - 1] ++ output).asInstanceOf
-    }
-
-    val series = new XYSeriesCollection();
-    series.addSeries(series_ans)
-    series.addSeries(series_pred)
-
-    val xAxis = new NumberAxis("X")
-    xAxis.setAutoRangeIncludesZero(false)
-    val yAxis = new NumberAxis("Y")
-    val plot = new XYPlot()
-    plot.setDomainAxis(xAxis)
-    plot.setRangeAxis(yAxis)
-    plot.setOrientation(PlotOrientation.VERTICAL)
-    plot.setDataset(0, series)
-    plot.setRenderer(0, new XYLineAndShapeRenderer(true, false))
-    val c = new JFreeChart("nn test", JFreeChart.DEFAULT_TITLE_FONT, plot, true);
-    frame.getContentPane.add(new ChartPanel(c))
-    frame.setVisible(true)
   }
 }
 
