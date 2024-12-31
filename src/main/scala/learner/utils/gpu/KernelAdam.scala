@@ -2,7 +2,7 @@ package learner.utils.gpu
 
 import com.aparapi.Kernel
 
-class KernelAdam(n: Int) extends Kernel {
+class KernelAdam(n: Int) extends KernelBase {
   var tarray: Array[Double] = null
   var marray: Array[Double] = null
   var varray: Array[Double] = null
@@ -14,9 +14,7 @@ class KernelAdam(n: Int) extends Kernel {
   var resultm: Array[Double] = null
   var resultv: Array[Double] = null
   var resultp: Array[Double] = null
-
-  this.setExplicit(true)
-
+  
   override def run(): Unit = {
     val lrm = hyperparam(0)
     val beta1m = hyperparam(1)

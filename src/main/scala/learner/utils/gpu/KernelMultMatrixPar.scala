@@ -2,11 +2,10 @@ package learner.utils.gpu
 
 import com.aparapi.Kernel
 
-class KernelMultMatrixPar(batch: Int, n: Int, m: Int, l: Int) extends Kernel {
+class KernelMultMatrixPar(batch: Int, n: Int, m: Int, l: Int) extends KernelBase {
   var res: Array[Double] = Array.ofDim[Double](batch * n * l)
   var matrix1: Array[Double] = Array.ofDim[Double](batch * n * m)
   var matrix2: Array[Double] = Array.ofDim[Double](batch * m * l)
-  this.setExplicit(true)
 
   override def run(): Unit = {
     val oh = getGlobalId(0)

@@ -11,6 +11,7 @@ import learner.utils.=%=.given
 import learner.utils.{ForallInt, given_toI_*, given_toI_+, given_toI_N, *}
 import org.slf4j.LoggerFactory
 import learner.utils.Reals.show
+import learner.utils.gpu.Activation.{None, ReLU, Tanh}
 import learner.utils.toI.{indT, rec}
 
 import java.io.{FileInputStream, FileOutputStream}
@@ -106,9 +107,9 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
 
     def testAutomaticDiff(delta: Double, input: Reals[N], answer: Reals[M]): Unit = {
       val auto_diff = arch >> loss.apply[M].toPara
-      val grad = auto_diff.p(getParam.asInstanceOf[Reals[0 + P]], input, answer)._1
+      val (gradparam, gradinput) = auto_diff.p(getParam.asInstanceOf[Reals[0 + P]], input, answer)
       val loss_default = loss.apply[M].loss(arch.g(getParam, input), answer)
-      val numeric_grad = Range(0, toI[P]).map(i => {
+      val numeric_grad_param = Range(0, toI[P]).map(i => {
         val patched = Reals.createSeq[P](j => {
           if (j == i) getParam(i) + delta else getParam(j)
         })
@@ -116,11 +117,22 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
         val loss_patched = loss.apply[M].loss(arch.g(patched, input), answer)
         (loss_patched - loss_default) / delta
       })
-      println("------------------------------------------------")
-      println("auto   " + grad)
-      println("numeric" + numeric_grad)
-      println("------------------------------------------------")
 
+      val numeric_grad_input = Range(0, toI[N]).map(i => {
+        val patched = Reals.createSeq[N](j => {
+          if (j == i) input(i) + delta else input(j)
+        })
+
+        val loss_patched = loss.apply[M].loss(arch.g(getParam, patched), answer)
+        (loss_patched - loss_default) / delta
+      })
+      println("------------------------------------------------")
+      println("auto_p    " + numeric_grad_param)
+      println("numeric_p " + gradparam.toVector)
+      println("------------------------------------------------")
+      println("auto_i    " + numeric_grad_input)
+      println("numeric_i " + gradinput.toVector)
+      println("------------------------------------------------")
     }
 
     def readParams(name: String): Learner[P, N, M] = {
@@ -189,7 +201,15 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
 
     def LrnrLayerNonePar[B <: Int : toI, N <: Int : toI, M <: Int : toI] = Learner.LrnrMultMatrixPar[B, N, M] >> Learner.LrnrAddvecPar[B, M]
 
-
+    def LrnrLayerReLUPar2[B <: Int : toI, N <: Int : toI, M <: Int : toI] = Learner(RdLayerPar[B,N,M](ReLU), (rnd : Random) =>
+      Reals.create[M](_ => rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble)) ++ Reals.create[N* M](_ => rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble))
+    )
+    def LrnrLayerTanhPar2[B <: Int : toI, N <: Int : toI, M <: Int : toI] = Learner(RdLayerPar[B,N,M](Tanh), (rnd : Random) =>
+      Reals.create[M](_ => rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble)) ++ Reals.create[N* M](_ => rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble))
+    )
+    def LrnrLayerNonePar2[B <: Int : toI, N <: Int : toI, M <: Int : toI] = Learner(RdLayerPar[B, N, M](None), (rnd: Random) =>
+      Reals.create[M](_ => rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble)) ++ Reals.create[N * M](_ => rnd.nextGaussian() * Math.sqrt(2 / toI[N].toDouble))
+    )
     def RNN[N <: Int : toI, M <: Int : toI, Length <: Int : toI, R <: Int : toI, P <: Int : toI](nn: Learner[P, R + N, M + R]): Learner[P, Length * N, Length * M] = {
       type rnnT[I <: Int] = Learner[I * P, R + (I * N), (I * M) + R]
       val recRNN: rnnT[Length] = toI.rec[Length, rnnT](LrnrId[R], new indT[rnnT] {

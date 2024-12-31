@@ -26,23 +26,32 @@ import javax.swing.{JFrame, WindowConstants}
 import scala.util.Random
 
 object TestSinApproximation extends App {
-  //test()
+  test()
   def test(): Unit = {
-    type batch = 20
-    type width = 10
+    type batch = 64
+    type width = 50
+    type N = 1
+    type M = 1
     val lb = new LearnerBuilder(QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
     val lo = lb.Learner
-    var l = lo.LrnrLayerReLUPar[batch, 1, width] >> lo.LrnrLayerReLUPar[batch, width, width] >> lo.LrnrLayerReLUPar[batch, width, width] >> lo.LrnrLayerNonePar[batch, width, 1]
-    val rnd = new Random(12423)
-    l = l.initialize_param(new Random(1975))
+    var l = lo.LrnrLayerReLUPar2[batch, N, width] >> lo.LrnrLayerReLUPar2[batch, width, width] >> lo.LrnrLayerReLUPar2[batch, width, width] >> lo.LrnrLayerNonePar2[batch, width, M]
+
+    val rnd = new Random(148654)
+    l = l.initialize_param(rnd)
     val func: Double => Double = (x: Double) => Math.sin(x * Math.PI * 2)
-    val training = 1000
+    val training = 500
 
     for (i <- 0 until training) {
-      val input = Reals.create[batch](i => rnd.nextDouble())
-      val answer = Reals.create[batch](i => func(input(i)))
+      val input = Reals.create[batch * N](i => rnd.nextDouble())
+      val answer = Reals.create[batch * M](i => func(input(i)))
       val result = l.training(input, answer, i)
       l = result._1
+//      l.predict(input)
+//      println("-----------------------------")
+//      l2.predict(input)
+//
+//      l.testAutomaticDiff(0.0001, input, answer)
+//      l2.testAutomaticDiff(0.0001, input, answer)
     }
     Plot.plotSingleValuePrediction(func, x => l.predict(Reals.createSeq[batch](i => if (i == 0) x else 0))(0))
   }

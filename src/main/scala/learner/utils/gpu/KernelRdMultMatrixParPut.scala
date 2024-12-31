@@ -19,13 +19,12 @@ object KernelRdMultMatrixParPut {
   }
 }
 
-class KernelRdMultMatrixParPut(val batch: Int, val n: Int, val m: Int) extends Kernel {
+class KernelRdMultMatrixParPut(val batch: Int, val n: Int, val m: Int) extends KernelBase {
   var aa: Array[Double] = null
   var mat: Array[Double] = null
   var res: Array[Double] = null
   var param: Array[Double] = null
   var res2: Array[Double] = null
-  this.setExplicit(true)
 
   override def run(): Unit = {
     val oh_raw = getGlobalId(0)
@@ -47,7 +46,7 @@ class KernelRdMultMatrixParPut(val batch: Int, val n: Int, val m: Int) extends K
       var sum = 0d
       var k = 0
       while (k < m) {
-        sum = sum + param(n * m * p + k * m + oh) * mat(m * p + k)
+        sum = sum + param(n * m * p + k * n + oh) * mat(m * p + k)
         k += 1
       }
       res2(n * p + oh) = sum

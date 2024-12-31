@@ -14,7 +14,7 @@ case class RdMultMatrixPar[B <: Int : toI, N <: Int : toI, M <: Int : toI]() ext
   val m = toI[M]
 
   override def g(p: Reals[B * (N * M)], a: Reals[B * N]): Reals[B * M] = {
-    Matrix.applyvecPar(p.asInstanceOf[Reals[B * M * N]], a)
+    Matrix.applyvecPar[B,M, N](p.asInstanceOf[Reals[B * M * N]], a)
   }
 
   override def p(p: Reals[B * (N * M)], a: Reals[B * N], b: Reals[B * M]): (Reals[B * (N * M)], Reals[B * N]) = {
@@ -25,7 +25,6 @@ case class RdMultMatrixPar[B <: Int : toI, N <: Int : toI, M <: Int : toI]() ext
     kernel.param = p.array
     kernel.res2 = Array.ofDim[Double](batch * n)
     kernel.put(kernel.aa).put(kernel.mat).put(kernel.res).put(kernel.param).put(kernel.res2)
-    kernel.setExecutionMode(Kernel.EXECUTION_MODE.AUTO)
     kernel.execute(com.aparapi.Range.create2D(n * m + n, batch))
     kernel.get(kernel.res).get(kernel.res2)
 
