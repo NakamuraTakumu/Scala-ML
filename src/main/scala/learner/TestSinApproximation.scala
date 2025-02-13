@@ -39,19 +39,13 @@ object TestSinApproximation extends App {
     val rnd = new Random(148654)
     l = l.initialize_param(rnd)
     val func: Double => Double = (x: Double) => Math.sin(x * Math.PI * 2)
-    val training = 500
+    val training = 10000
 
     for (i <- 0 until training) {
       val input = Reals.create[batch * N](i => rnd.nextDouble())
       val answer = Reals.create[batch * M](i => func(input(i)))
       val result = l.training(input, answer, i)
       l = result._1
-//      l.predict(input)
-//      println("-----------------------------")
-//      l2.predict(input)
-//
-//      l.testAutomaticDiff(0.0001, input, answer)
-//      l2.testAutomaticDiff(0.0001, input, answer)
     }
     Plot.plotSingleValuePrediction(func, x => l.predict(Reals.createSeq[batch](i => if (i == 0) x else 0))(0))
   }

@@ -35,7 +35,7 @@ case class RdLayerPar[B <: Int : toI, N <: Int : toI, M <: Int : toI](act : Acti
 //    println(prediction.mkString("Array(", ", ", ")"))
 //    println(affine.mkString("Array(", ", ", ")"))
 //    println("--")
-
+//    kernelGet.cleanUpArrays()
     (Reals(prediction*), (answer : Reals[B*M]) => {
       val kernelPut = KernelLayerParPut(batch, n, m)
       kernelPut.affined = affine
@@ -54,6 +54,9 @@ case class RdLayerPar[B <: Int : toI, N <: Int : toI, M <: Int : toI](act : Acti
       kernelPut.execute(com.aparapi.Range.create2D(n * m + n, batch))
       kernelPut.get(kernelPut.grad_param_matrix).get(kernelPut.grad_param_vec).get(kernelPut.grad_input_vec)
       val gradParamMatrix = kernelPut.grad_param_matrix.clone()
+      val gradParamVec = kernelPut.grad_param_vec.clone()
+      val gradInputVec = Reals[B*N](kernelPut.grad_input_vec.clone()*)
+//      kernelPut.cleanUpArrays()
       val sumGradParamMatrix = Reals.create[N * M](i =>{
         var acc = 0.0
         for (j <- 0 until batch){
@@ -63,7 +66,6 @@ case class RdLayerPar[B <: Int : toI, N <: Int : toI, M <: Int : toI](act : Acti
       })
 
 
-      val gradParamVec = kernelPut.grad_param_vec.clone()
       val sumGradParamVec = Reals.create[M](i => {
         var acc = 0.0
         for (j <- 0 until batch) {
@@ -72,7 +74,6 @@ case class RdLayerPar[B <: Int : toI, N <: Int : toI, M <: Int : toI](act : Acti
         (acc / batch)
       })
 
-      val gradInputVec = Reals[B*N](kernelPut.grad_input_vec.clone()*)
       sumGradParamVec ++ sumGradParamMatrix ++ gradInputVec
     })
   }
