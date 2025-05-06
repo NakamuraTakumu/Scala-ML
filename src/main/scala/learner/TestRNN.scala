@@ -2,10 +2,6 @@ package learner
 
 import com.aparapi.internal.kernel.KernelManager
 import learner.utils.*
-import learner.utils.=>>>=.given
-import learner.utils.=>>=.given
-import learner.utils.=>=.given
-import learner.utils.=%=.given
 import learner.utils.given
 import learner.LearnerBuilder.{QuadraticErrorFA, adamFA, gradientDescentFA}
 import learner.lens.{LensTranspose, LensUnzip, LensZip}

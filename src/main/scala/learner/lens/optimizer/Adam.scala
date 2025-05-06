@@ -5,7 +5,7 @@ import learner.utils.gpu.KernelAdam
 import learner.utils.{ForallInt, given_toI_*, given_toI_+, given_toI_--, given_toI_N, *}
 import org.slf4j.Logger
 import learner.utils.Reals.show
-import learner.utils.*
+import learner.utils.{* , given}
 
 case class Adam[N <: Int : toI](lr: Double, beta1: Double, beta2: Double, delta: Double) extends OptimizerLens[N, Quadrupling] {
   override def getParam(p: Reals[Quadrupling[N]]): Reals[N] = {

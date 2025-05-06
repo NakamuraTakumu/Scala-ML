@@ -12,7 +12,7 @@ trait toI[N <: Int] {
 object toI {
   def apply[N <: Int](using n: toI[N]) = n.v
 
-  type indT[F[_ <: Int]] = ForallInt[({type H[A <: Int] = F[A] => F[S[A]]})#H]
+  type indT[F[_ <: Int]] = ForallInt[({type H[A <: Int] = F[A] => F[A + 1]})#H]
 
   def rec[N <: Int : toI, F[_ <: Int]](base: F[0], ind: indT[F]): F[N] = {
     toI[N] match {

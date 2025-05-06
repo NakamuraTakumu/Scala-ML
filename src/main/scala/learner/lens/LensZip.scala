@@ -2,6 +2,8 @@ package learner.lens
 
 import learner.lens.Lens
 import learner.utils.*
+import learner.utils.given
+
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
 
 case class LensZip[B <: Int : toI, N <: Int : toI, M <: Int : toI]() extends Lens[B * N + B * M, B * (N + M)] {

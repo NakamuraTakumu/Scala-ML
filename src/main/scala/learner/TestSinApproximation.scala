@@ -13,10 +13,6 @@ import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer
 import org.jfree.chart.{ChartPanel, JFreeChart}
 import org.jfree.data.xy.{XYSeries, XYSeriesCollection}
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
-import =>>>=.given
-import =>>=.given
-import =>=.given
-import =%=.given
 import learner.utils.toI.indT
 
 import java.io.{FileOutputStream, PrintStream}

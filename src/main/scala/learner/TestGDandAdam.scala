@@ -5,10 +5,6 @@ import learner.lens.loss.QuadraticError
 import learner.lens.optimizer.{GradientDescent, given_MonoidalF_Doubling, given_MonoidalF_Identity, given_MonoidalF_Quadrupling}
 import learner.lens.rd.{RdCopy, RdMultMatrixPar, RdReLU, RdVecAdd}
 import learner.utils.*
-import learner.utils.=>>>=.given
-import learner.utils.=>>=.given
-import learner.utils.=>=.given
-import learner.utils.=%=.given
 import learner.utils.given
 import learner.lens.optimizer.given_MonoidalF_Quadrupling
 import org.jfree.chart.axis.NumberAxis

@@ -2,6 +2,8 @@ package learner.lens.rd
 
 import learner.InitialParaPropagateLens
 import learner.utils.*
+import learner.utils.given
+
 import learner.utils.gpu.KernelCopy
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
 

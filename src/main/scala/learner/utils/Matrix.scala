@@ -3,9 +3,6 @@ package learner.utils
 import learner.utils
 import learner.utils.gpu.{KernelAddVec, KernelLayerParGet, KernelMultMatrixPar}
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
-import learner.utils.=>>>=.given
-import learner.utils.=>>=.given
-import learner.utils.=>=.given
 import learner.utils.=%=.given
 import java.lang.annotation.Annotation
 import java.util.stream.IntStream

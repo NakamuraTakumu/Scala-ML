@@ -4,6 +4,7 @@ import com.aparapi.Kernel
 import learner.lens.ParaLens
 import learner.utils.gpu.{Activation, KernelLayerParGet, KernelLayerParPut, KernelRdMultMatrixParPut}
 import learner.utils.*
+import learner.utils.given
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
 
 import scala.util.Random

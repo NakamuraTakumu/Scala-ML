@@ -4,9 +4,6 @@ import scala.language.implicitConversions
 import scala.reflect.ClassTag
 import scala.util.{LowPriorityNotGiven, NotGiven}
 import learner.utils.=%=
-import learner.utils.=>>>=
-import learner.utils.=>>=
-import learner.utils.=>=
 
 case class SizedArray[N <: Int : toI, T: ClassTag](params: T*) extends IndexedSeq[T] {
   require(toI[N] == params.length)

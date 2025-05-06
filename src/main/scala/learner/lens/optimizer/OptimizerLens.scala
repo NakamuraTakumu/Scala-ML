@@ -2,10 +2,7 @@ package learner.lens.optimizer
 
 import learner.lens.Lens
 import learner.utils.*
-import learner.utils.=>>>=.given
-import learner.utils.=>>=.given
-import learner.utils.=>=.given
-import learner.utils.=%=.given
+import learner.utils.given
 import org.slf4j.Logger
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
 
