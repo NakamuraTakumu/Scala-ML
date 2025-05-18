@@ -20,39 +20,32 @@ sealed trait Dire
 case class Fd[N <: Int]() extends Dire
 case class Bd[N <: Int]() extends Dire
 
-type RunnerType[A <: Corn, B <: Corn] = (A, B) match {
-  case (a :|: as, b :|: bs) => (a, b, as, bs) match {
-    case (Fd[n], Fd[m], a2 :|: as2, b2 :|: bs2) => Reals[n] => (Reals[m], RunnerType[as, bs])
-    case (Bd[n], Bd[m], a2 :|: as2, b2 :|: bs2) => Reals[m] => (Reals[n], RunnerType[as, bs])
-    case (Fd[n], Fd[m], CUn, CUn) => Reals[n] => (Reals[m])
-    case (Bd[n], Bd[m], CUn, CUn) => Reals[m] => (Reals[n])
-  }
-  case (CUn, CUn) => Reals[0]
-}
-
-type CS[D <: Dire] = D :|: CUn
-
 object Test extends App{
-  // summon[test3 =:= Fd[10] :: Bd[10] :: Fd[4] :: Bd[4]]
-  // val test : (Fd[4] :: Bd[4]) = 5
-  println(2145)
-  val t : RunnerType[Fd[1] :|: Bd[2] :|: CUn, Fd[3] :|: Bd[4] :|: CUn] = 5.asInstanceOf[Reals[1] => (Reals[3], Reals[4] => Reals[2])]
-  val t2 : RunnerType[Fd[1] :|: Fd[2] :|: CUn, Fd[3] :|: Fd[4] :|: CUn] = 5.asInstanceOf[Reals[1] => (Reals[3], Reals[2] => Reals[4])]
-  val t3 : MorC[Fd[1] :|: Bd[3] :|: CUn, Fd[2] :|: Bd[4] :|: CUn] = 3.asInstanceOf
-  val (_ , t4) = t3.action(Reals[1](3))
-  val (_ , t5) = t4.action(Reals[4](4))
-  val t6 = t5.action(Reals.empty)
+  // // summon[test3 =:= Fd[10] :: Bd[10] :: Fd[4] :: Bd[4]]
+  // // val test : (Fd[4] :: Bd[4]) = 5
+  // println(2145)
+  // // val t : RunnerType[Fd[1] :|: Bd[2] :|: CUn, Fd[3] :|: Bd[4] :|: CUn] = 5.asInstanceOf[Reals[1] => (Reals[3], Reals[4] => Reals[2])]
+  // // val t2 : RunnerType[Fd[1] :|: Fd[2] :|: CUn, Fd[3] :|: Fd[4] :|: CUn] = 5.asInstanceOf[Reals[1] => (Reals[3], Reals[2] => Reals[4])]
+  // // val t3 : MorC[Fd[1] :|: Bd[3] :|: CUn, Fd[2] :|: Bd[4] :|: CUn] = 3.asInstanceOf
+  // // val (_ , t4) = t3.action(Reals[1](3))
+  // // val t5 = t4.action(Reals[4](4))
+  // val t6 = MorFd((x: Reals[4]) => x.map(a => 2*a))
+  // val t7 = MorFd((x: Reals[4]) => x.map(a => a+1))
+  // val t8 = MorC.>>(t6, t7)
+  // val t9 = t8.action.apply(Reals[4](3,5,6,2))
+  // println(t9)
 }
 
-sealed trait MorC[A <: Corn, B <: Corn](){
+trait MorC[A <: Corn, B <: Corn](){
   //inline def runner : RunnerType[A,B]
   //transparent inline def run1step = ${run1stepImpl[A,B]('runner)}
   // def action(input : Input[A,B]) : UnitaryProd[Output[A,B], Remain[A,B]]
-  def action(input : Input[A,B]) : RunnerResult[A,B]
-
+  def action : MorC.actionT[A,B]
 }
 
 object MorC{
+  inline def >>[A <: Corn, B <: Corn, C <: Corn](mor1 : MorC[A,B], mor2 : MorC[B,C]) = ${compActionImpl[A,B,C]('{mor1.action}, '{mor2.action})}
+
   type actionT[A<:Corn, B<:Corn] = Input[A,B] => RunnerResult[A,B]
 
   type Input[A<:Corn, B<:Corn] = (A,B) match{
@@ -73,9 +66,13 @@ object MorC{
     case (CUn,CUn) => Reals[0]
     case _ => Nothing
   }
+
   type RunnerResult[A<:Corn, B<:Corn] = (A, B) match{
-    case (a :|: as, b :|: bs) => (Output[A,B], MorC[as, bs])
-    case (CUn, CUn) => Output[CUn,CUn]
+    case (a :|: as, b :|: bs) => (as, bs) match{
+      case (a2 :|: as2, b2 :|: bs2) => (Output[A,B], MorC[a2 :|: as2, b2 :|: bs2])
+      case (CUn, CUn) => Output[A,B]
+      case _ => Nothing
+    }
     case _ => Nothing
   }
   // type Remain[A<:Corn, B<:Corn] = (A, B) match{
@@ -95,25 +92,25 @@ object MorC{
 }
 
 case class MorFd[A <: Int : toI, B <: Int : toI](f: Reals[A] => Reals[B]) extends MorC[Fd[A] :|: CUn, Fd[B] :|: CUn]{
-  override def action(input : Reals[A]) : Reals[B] = f(input)
+  override def action = f
 }
 
 case class MorBd[A <: Int : toI, B <: Int : toI](f: Reals[A] => Reals[B]) extends MorC[Bd[B] :|: CUn, Bd[A] :|: CUn]{
-  override def action(input : Reals[A]) : Reals[B] = f(input)
+  override def action = f
 }
 
 case class CounitC[A <: Int : toI]() extends MorC[Fd[A] :|: Bd[A] :|: CUn, Fd[0] :|: Bd[0] :|: CUn]{
-  override def action(input1 : Reals[A]) = {
+  override def action = (input1 : Reals[A]) => {
     (Reals.empty, new MorC[Bd[A] :|: CUn, Bd[0] :|: CUn] {
-      override def action(input2: Reals[0]): Reals[A] = input1
+      override def action = (input2: Reals[0]) => input1
     })
   }
 }
 
 case class UnitC[A <: Int : toI]() extends MorC[Bd[0] :|: Fd[0] :|: CUn, Bd[A] :|: Fd[A] :|: CUn]{
-  override def action(input1 : Reals[A]) = {
+  override def action = (input1 : Reals[A]) => {
     (Reals.empty, new MorC[Fd[0] :|: CUn, Fd[A] :|: CUn] {
-      override def action(input2: Reals[0]): Reals[A] = input1
+      override def action = (input2: Reals[0]) => input1
     })
   }
 }
@@ -131,8 +128,10 @@ case class UnitC[A <: Int : toI]() extends MorC[Bd[0] :|: Fd[0] :|: CUn, Bd[A] :
 //   }
 // }
 
+
+
 // case class >>[A <: Corn, B <: Corn, C <: Corn](val mor1 : MorC[A,B], val mor2 : MorC[B,C]) extends MorC[A,C]{
-//   override inline def action(input: Input[A, C]): UnitaryProd[Output[A, C], Remain[A, C]] = ${compActionImpl[A,B,C]('{mor1.action}, '{mor2.action}, 'input)}
+//   override inline def action = ${compActionImpl[A,B,C]('{mor1.action}, '{mor2.action})}
 // }
 
 
