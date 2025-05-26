@@ -35,14 +35,14 @@ def typesEqualImpl[A <: Int : Type, B <:Int : Type](using Quotes) : Expr[A =%= B
   val tpeA = typeReduce(TypeRepr.of[A])
   val tpeB = typeReduce(TypeRepr.of[B])
 
-  try{
-    println("------------------------")
-    println(showType(TypeRepr.of[A]) + " : " + showType(tpeA))
-    println(showType(TypeRepr.of[B]) + " : " + showType(tpeB))
-    println("------------------------")
-  } catch {
-    case e : Exception => print("failed to print types")
-  }
+  // try{
+  //   println("------------------------")
+  //   println(showType(TypeRepr.of[A]) + " : " + showType(tpeA))
+  //   println(showType(TypeRepr.of[B]) + " : " + showType(tpeB))
+  //   println("------------------------")
+  // } catch {
+  //   case e : Exception => print("failed to print types")
+  // }
 
   if (tpeA =:= tpeB){
     '{singleton[A,B]}

@@ -99,13 +99,14 @@ case class ParaLensParallel[N <: Int : toI, P <: Int : toI, A <: Int : toI, B <:
 
 case class ParaLensReparam[Q <: Int : toI, P <: Int : toI, A <: Int : toI, B <: Int : toI](lab: ParaLens[P, A, B], lens: Lens[Q, P]) extends ParaLens[Q, A, B] {
   override def runner: ((Reals[Q+A])) => (Reals[B], Reals[B] => (Reals[Q+A])) = (qa:(Reals[Q+A])) => {
-    val (q,a) = qa.split[Q,A]
-    val (p, runnerp) = lens.runner(q)
-    val (b,runnerb) = lab.runner(p ++ a)
-    (b, (b2 : Reals[B]) =>{
-      val (p2, a2) = runnerb(b2).split[P,A]
-      val q2 = runnerp(p2)
-      q2 ++ a2
-    })
+    // val (q,a) = qa.split[Q,A]
+    // val (p, runnerp) = lens.runner(q)
+    // val (b,runnerb) = lab.runner(p ++ a)
+    // (b, (b2 : Reals[B]) =>{
+    //   val (p2, a2) = runnerb(b2).split[P,A]
+    //   val q2 = runnerp(p2)
+    //   q2 ++ a2
+    // })
+    0.asInstanceOf
   }
 }

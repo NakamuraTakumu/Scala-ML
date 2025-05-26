@@ -5,33 +5,11 @@ import learner.utils.MorC.Input
 import learner.utils.MorC.Output
 import learner.utils.MorC.actionT
 import learner.utils.MorC.RunnerResult
+import learner.utils.MorC.Laminate
+import learner.utils.MorC.Remain
 
-// def combines[m<:Int, remA <: Corn, remB<:Corn, remC<:Corn, A<:Corn,C<:Corn](input: Input[A,C], f1 : Input[A,C] => (Reals[m], MorC[remA, remB]), f2 : Reals[m] => (Output[A,C], MorC[remB, remC]), end: Boolean) = {
-//   if(end){
-//     val (y, remain1) = f1.apply(input)
-//     val (z, remain2) = f2.apply(y)
-//     z.asInstanceOf[RunnerResult[A,C]]
-//   }else{
-//     val (y, remain1) = f1.apply(input)
-//     val (z, remain2) = f2.apply(y)
-//     (z, MorC.>>(remain1, remain2)).asInstanceOf[RunnerResult[A,C]]
-//   }
-// }
-
-// def cocombines[m<:Int, remA <: Corn, remB<:Corn, remC<:Corn, A<:Corn,C<:Corn](input: Input[A,C], f1 : Reals[m] => (Output[A,C] , MorC[remA, remB]), f2 : Input[A,C] => (Reals[m], MorC[remB, remC]), end: Boolean) = {
-//   if(end){
-//     val (y, remain2) = f2.apply(input)
-//     val (z, remain1) = f1.apply(y)
-//     z.asInstanceOf[RunnerResult[A,C]]
-//   }else{
-//     val (y, remain2) = f2.apply(input)
-//     val (z, remain1) = f1.apply(y)
-//     (z, MorC.>>(remain1, remain2)).asInstanceOf[RunnerResult[A,C]]
-//   }
-// }
 def evType[A : Type](using Quotes): Type[?]={
   import quotes.reflect.*
-  //TypeRepr.of[A].simplified.asType
   Type.of[A]
 }
 def tr(using Quotes)[A <: AnyKind : Type] = {
@@ -42,13 +20,8 @@ def etr(using Quotes)[A <:AnyKind : Type] = {
   import quotes.reflect.*
   TypeRepr.of[A].simplified
 }
-// def tseq(using Quotes)[A<: AnyKind : Type, B<:AnyKind : Type] = {
-//   import quotes.reflect.*
-//   println(etr[A].typeSymbol.toString ++ " : " ++  etr[B].typeSymbol.toString())
-//   etr[A].typeSymbol == etr[B].typeSymbol
-// }
+
 def tseq(using Quotes)(a : quotes.reflect.TypeRepr, b: quotes.reflect.TypeRepr) = {
-  println(a.typeSymbol.toString ++ " : " ++ b.typeSymbol.toString)
   a.typeSymbol == b.typeSymbol
 }
 extension(using Quotes)(tr : quotes.reflect.TypeRepr){
@@ -56,14 +29,112 @@ extension(using Quotes)(tr : quotes.reflect.TypeRepr){
   def second = tr.typeArgs(1)
 }
 
-// def isTypeAbstract(using Quotes)(tr : quotes.reflect.TypeRepr) : Boolean ={
-//   if (tr.)
-// }
+def summonM[T: Type](using Quotes): Expr[T] = {
+  import quotes.reflect.*
 
+  Implicits.search(etr[T]) match {
+    case success: ImplicitSearchSuccess => success.tree.asExpr.asExprOf[T]
+    case failure: ImplicitSearchFailure =>{
+      report.errorAndAbort(s"Implicit not found: ${etr[T].show}, reason: ${failure.explanation}")
+    }
+  }
+}
+
+def laminateActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type, D <: Corn : Type](using Quotes)
+  (mor1 : Expr[actionT[A,B]], mor2 : Expr[actionT[C,D]]) : Expr[MorC[Laminate[A,C], Laminate[B,D]]] ={
+  import quotes.reflect.*
+  val AhTr = etr[A].first
+  val BhTr = etr[B].first
+  val ChTr = etr[C].first
+  val DhTr = etr[D].first
+
+  type IntA = IntFromDire[CHead[A]]
+  type IntB = IntFromDire[CHead[B]]
+  type IntC = IntFromDire[CHead[C]]
+  type IntD = IntFromDire[CHead[D]]
+
+  val toIA = summonM[toI[IntA]]
+  val toIB = summonM[toI[IntB]]
+  val toIC = summonM[toI[IntC]]
+  val toID = summonM[toI[IntD]]
+
+  val AChTr = etr[Laminate[A,C]].first
+  val BDhTr = etr[Laminate[B,D]].first
+  val end = tseq(etr[Laminate[A,C]].second, etr[CUn])
+  val trFd = etr[Fd]
+  val trBd = etr[Bd]
+
+  if (tseq(AChTr, trFd)){
+    if (end){
+      '{
+        new MorC[Laminate[A,C], Laminate[B,D]] {
+          override def action: actionT[Laminate[A,C], Laminate[B,D]] = (x : Input[Laminate[A,C], Laminate[B,D]]) => {
+            val (a, c) = x.asInstanceOf[Reals[IntA + IntC]].split[IntA,IntC](using ${toIA}, ${toIC})
+            val b = ${mor1}.apply(a.asInstanceOf)
+            val d = ${mor2}.apply(c.asInstanceOf)
+            (b.asInstanceOf[Reals[IntB]].++(d.asInstanceOf[Reals[IntD]])(using ${toID})).asInstanceOf[RunnerResult[Laminate[A,C], Laminate[B,D]]]
+          }
+        }
+      }
+    }else {
+            '{
+        new MorC[Laminate[A,C], Laminate[B,D]] {
+          override def action: actionT[Laminate[A,C], Laminate[B,D]] = (x : Input[Laminate[A,C], Laminate[B,D]]) => {
+            type ARem = CTail[A]
+            type BRem = CTail[B]
+            type CRem = CTail[C]
+            type DRem = CTail[D]
+            val (a, c) = x.asInstanceOf[Reals[IntA + IntC]].split[IntA,IntC](using ${toIA},${toIC})
+            val (b, remain) = ${mor1}.apply(a.asInstanceOf[Input[A,B]])
+            val (d, remain2) = ${mor2}.apply(c.asInstanceOf[Input[C,D]])
+            (b.asInstanceOf[Reals[IntB]].++(d.asInstanceOf[Reals[IntD]])(using ${toID}), 
+              MorC.laminate[ARem, BRem, CRem, DRem](remain.asInstanceOf[MorC[ARem,BRem]], remain2.asInstanceOf[MorC[CRem,DRem]])
+            ).asInstanceOf[RunnerResult[Laminate[A,C], Laminate[B,D]]]
+          }
+        }
+      }
+    }
+  }else if (tseq(AChTr, trBd)){
+
+    if (end){
+      '{
+        new MorC[Laminate[A,C], Laminate[B,D]] {
+          override def action: actionT[Laminate[A,C], Laminate[B,D]] = (x : Input[Laminate[A,C], Laminate[B,D]]) => {
+            val (b, d) = x.asInstanceOf[Reals[IntB + IntD]].split[IntB,IntD](using ${toIB}, ${toID})
+            val a = ${mor1}.apply(b.asInstanceOf)
+            val c = ${mor2}.apply(d.asInstanceOf)
+            (a.asInstanceOf[Reals[IntA]].++(c.asInstanceOf[Reals[IntC]])(using ${toIC})).asInstanceOf[RunnerResult[Laminate[A,C], Laminate[B,D]]]
+          }
+        }
+      }
+    }else {
+            '{
+        new MorC[Laminate[A,C], Laminate[B,D]] {
+          override def action: actionT[Laminate[A,C], Laminate[B,D]] = (x : Input[Laminate[A,C], Laminate[B,D]]) => {
+            type ARem = CTail[A]
+            type BRem = CTail[B]
+            type CRem = CTail[C]
+            type DRem = CTail[D]
+            val (b, d) = x.asInstanceOf[Reals[IntB + IntD]].split[IntB,IntD](using ${toIB}, ${toID})
+            val (a, remain) = ${mor1}.apply(b.asInstanceOf[Input[A,B]])
+            val (c, remain2) = ${mor2}.apply(d.asInstanceOf[Input[C,D]])
+            (a.asInstanceOf[Reals[IntB]].++( c.asInstanceOf[Reals[IntD]])(using ${toID}), 
+              MorC.laminate[ARem, BRem, CRem, DRem](remain.asInstanceOf[MorC[ARem,BRem]], remain2.asInstanceOf[MorC[CRem,DRem]])
+            ).asInstanceOf[RunnerResult[Laminate[A,C], Laminate[B,D]]]
+          }
+        }
+      }
+    }
+  }else{
+    report.errorAndAbort("error",mor1)
+  }
+}
 
 def compActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type](using Quotes)
   (mor1 : Expr[actionT[A,B]], mor2 : Expr[actionT[B,C]]) : Expr[MorC[A, C]] ={
   import quotes.reflect.*
+  if (tseq(etr[A], etr[Corn])) {println(mor1.asTerm.pos);report.throwError(etr[A].show ++ " is abstract")}
+
   val AhTr = etr[A].first
   val BhTr = etr[B].first
   val ChTr = etr[C].first
@@ -75,8 +146,8 @@ def compActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type](using Q
       '{
         new MorC[A,C] {
         override def action = (input: Input[A, C]) => {
-          val y = ${mor1}.apply(input.asInstanceOf)
-          val z = ${mor2}.apply(y.asInstanceOf)
+          val y = ${mor1}.apply(input.asInstanceOf[Input[A,B]])
+          val z = ${mor2}.apply(y.asInstanceOf[Input[B,C]])
           z.asInstanceOf[RunnerResult[A,C]]}
         }
       }
@@ -84,9 +155,12 @@ def compActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type](using Q
       '{
         new MorC[A,C] {
           override def action = (input: Input[A, C]) => {
-            val (y, remain1) = ${mor1}.apply(input.asInstanceOf)
-            val (z, remain2) = ${mor2}.apply(y.asInstanceOf)
-            (z, MorC.>>(remain1.asInstanceOf, remain2.asInstanceOf)).asInstanceOf[RunnerResult[A,C]]
+            val (y, remain1) = ${mor1}.apply(input.asInstanceOf[Input[A,B]])
+            val (z, remain2) = ${mor2}.apply(y.asInstanceOf[Input[B,C]])
+            type ARem = CTail[A]
+            type BRem = CTail[B]
+            type CRem = CTail[C]
+            (z, MorC.comp(remain1.asInstanceOf[MorC[ARem, BRem]], remain2.asInstanceOf[MorC[BRem,CRem]])).asInstanceOf[RunnerResult[A,C]]
           }
         }
       }
@@ -96,8 +170,8 @@ def compActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type](using Q
       '{
         new MorC[A,C] {
           override def action = (input: Input[A, C]) => {
-            val y = ${mor2}.apply(input.asInstanceOf)
-            val z = ${mor1}.apply(y.asInstanceOf)
+            val y = ${mor2}.apply(input.asInstanceOf[Input[B,C]])
+            val z = ${mor1}.apply(y.asInstanceOf[Input[A,B]])
             z.asInstanceOf[RunnerResult[A,C]]
           }
         }
@@ -106,9 +180,12 @@ def compActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type](using Q
       '{
         new MorC[A,C] {
           override def action = (input: Input[A, C]) => {
-            val (y, remain2) = ${mor2}.apply(input.asInstanceOf)
-            val (z, remain1) = ${mor1}.apply(y.asInstanceOf)
-            (z, MorC.>>(remain1.asInstanceOf, remain2.asInstanceOf)).asInstanceOf[RunnerResult[A,C]]
+            val (y, remain2) = ${mor2}.apply(input.asInstanceOf[Input[B,C]])
+            val (z, remain1) = ${mor1}.apply(y.asInstanceOf[Input[A,B]])
+            type ARem = CTail[A]
+            type BRem = CTail[B]
+            type CRem = CTail[C]
+            (z, MorC.comp(remain1.asInstanceOf[MorC[ARem, BRem]], remain2.asInstanceOf[MorC[BRem, CRem]])).asInstanceOf[RunnerResult[A,C]]
           }
         }
       }
@@ -116,39 +193,4 @@ def compActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type](using Q
   }else{
     report.errorAndAbort("error")
   }
-  // println("-------------------------")
-  // // println(TypeRepr.of[A].show)
-  // // println(TypeRepr.of[B].show)
-  // // println(TypeRepr.of[C].show)
-  // // println(TypeRepr.of[RunnerResult[A,C]].simplified.show)
-  // println(TypeRepr.of[Input[A,C]].simplified.show)
-  // println(TypeRepr.of[actionT[A,B]].simplified.show)
-  // println(TypeRepr.of[Input[A,C]].show)
-  // println(TypeRepr.of[actionT[A,B]].show)
-
-
-  // (evType[A], evType[B], evType[C]) match {
-  //   case ('[ Fd[n] :|: remA], '[Fd[m] :|: remB], '[Fd[l] :|: remC]) => mor1 match{
-  //     case '{ ${f1} : (Input[A,C] => (Reals[`m`], MorC[`remA`, `remB`]))} => mor2 match {
-  //       case '{ ${f2} : (Reals[`m`] => (Output[A,C], MorC[`remB`, `remC`]))} => (evType[remA], evType[remB], evType[remC]) match {
-  //         case (CUn, CUn, CUn) => '{combines[m,remA,remB,remC,A,C](${input},${f1},${f2},true)}
-  //         case _ => '{combines[m,remA,remB,remC,A,C](${input},${f1},${f2},false)}
-  //       }
-  //       case _ => report.error("Fd types of f1 and f2 not match"); return '{0.asInstanceOf}
-  //     }
-  //     case _ => report.error("Fd type of f1 and input type not match"); return '{0.asInstanceOf}
-  //   }
-
-  //   case ('[ Bd[n] :|: remA], '[Bd[m] :|: remB], '[Bd[l] :|: remC]) => mor1 match{
-  //     case '{ ${f1} : (Reals[`m`] => (Output[A,C], MorC[`remA`, `remB`]))} => mor2 match {
-  //       case '{ ${f2} : (Input[A,C] => (Reals[`m`], MorC[`remB`, `remC`]))} => (evType[remA], evType[remB], evType[remC]) match {
-  //         case (CUn, CUn, CUn) => '{cocombines[m,remA,remB,remC,A,C](${input},${f1},${f2},true)}
-  //         case _ => '{cocombines[m,remA,remB,remC,A,C](${input},${f1},${f2},false)}
-  //       }
-  //       case _ => report.info("Bd types of f1 and f2 not match"); return '{0.asInstanceOf}
-  //     }
-  //     case _ => report.info("Fd type of f1 and input type not match"); return '{0.asInstanceOf}
-  //   }    
-  //   case _ => report.info("B not match"); return '{0.asInstanceOf}
-  // } 
 }
