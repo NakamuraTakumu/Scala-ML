@@ -13,6 +13,11 @@ case class SizedArray[N <: Int : toI, T: ClassTag](params: T*) extends IndexedSe
     SizedArray[N + M, T](this.array ++ r.array *)
   }
 
+  def swap[M <: Int : toI, L <: Int : toI](using M + L =%= N) : SizedArray[L + M, T] = {
+    val (m,l) = this.split[M,L]
+    l ++ m
+  }
+
   def take[M <: Int : toI]: SizedArray[M, T] = {
     SizedArray[M, T](array.take(toI[M]) *)
   }

@@ -42,20 +42,25 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
 
     def getState: Reals[S[P] - P] = getOptimizerLens.getState(this.params)
 
+    // def >>[Q <: Int : toI, L <: Int : toI](learner: Learner[Q, M, L]): Learner[Q + P, N, L] = {
+    //   Learner(this.arch.>>(learner.arch), m.mu[Q, P].apply(learner.params ++ this.params), r => learner.paraGen(r) ++ this.paraGen(r))
+    // }
+
+    def >>[Q <: Int : toI, M2 <: Int :toI, L <: Int : toI](using M2 =%= M)(learner: Learner[Q, M2, L]): Learner[Q + P, N, L] = {
+      Learner(this.arch.>>(learner.arch.conversion[Q,M, L]), m.mu[Q, P].apply(learner.params ++ this.params), r => learner.paraGen(r) ++ this.paraGen(r))
+    }
+
     def >>[Q <: Int : toI, L <: Int : toI](learner: Learner[Q, M, L]): Learner[Q + P, N, L] = {
-      Learner(this.arch.>>(learner.arch), m.mu[Q, P].apply(learner.params ++ this.params), r => learner.paraGen(r) ++ this.paraGen(r))
+      Learner(this.arch.>>(learner.arch.conversion[Q,M, L]), m.mu[Q, P].apply(learner.params ++ this.params), r => learner.paraGen(r) ++ this.paraGen(r))
     }
 
-    def >:>[Q <: Int : toI,M2 <:Int :toI, L <: Int : toI](using M2 =%= M)(learner: Learner[Q, M2, L]): Learner[Q + P, N, L] = {
-      Learner(this.arch.>>(learner.arch.conversion), m.mu[Q, P].apply(learner.params ++ this.params), r => learner.paraGen(r) ++ this.paraGen(r))
-    }
 
-    def parallel[B <: Int : toI]: Learner[B * P, B * N, B * M] = {
-      Learner(this.arch.parallel[B], m.mu_n[P, B].apply(this.params.times[B]), r => SizedArray.create[B, Reals[P]](_ => this.paraGen(r)).flatten)
-    }
+    // def parallel[B <: Int : toI]: Learner[B * P, B * N, B * M] = {
+    //   Learner(this.arch.parallel[B], m.mu_n[P, B].apply(this.params.times[B]), r => SizedArray.create[B, Reals[P]](_ => this.paraGen(r)).flatten)
+    // }
 
-    def prodWith[C <: Int : toI, D <: Int : toI, Q <: Int : toI](learner: Learner[Q, C, D]): Learner[P + Q, N + C, M + D] = {
-      Learner(this.arch.prodWith(learner.arch), m.mu[P, Q].apply(this.params ++ learner.params), r => this.paraGen(r) ++ learner.paraGen(r))
+    def <*>[C <: Int : toI, D <: Int : toI, Q <: Int : toI](learner: Learner[Q, C, D]): Learner[P + Q, N + C, M + D] = {
+      Learner(this.arch.<*>(learner.arch), m.mu[P, Q].apply(this.params ++ learner.params), r => this.paraGen(r) ++ learner.paraGen(r))
     }
 
     //学習前に済ませておく
@@ -76,8 +81,8 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
     def training(input: Reals[N], answer: Reals[M], times: Int): (Learner[P, N, M], Double) = {
       val starttime = System.currentTimeMillis
       //val (newparams, newinput, prediction) = learning_algo.calc(params, input, answer)
-      val (prediction, remain) = learning_algo.runner(params++ input)
-      val (newparams, newinput) = remain(answer).split[S[P],N]
+      val (prediction, remain) = learning_algo.action(params ++ input)
+      val (newparams, newinput) = remain.action(answer).split[S[P],N]
       val endtime = System.currentTimeMillis
       val loss_d = loss.apply[M].loss(prediction, answer) / toI[M]
       new Thread() {
@@ -214,16 +219,16 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
       type rnnT[I <: Int] = Learner[I * P, R + (I * N), (I * M) + R]
       val recRNN: rnnT[Length] = toI.rec[Length, rnnT](LrnrId[R], new indT[rnnT] {
         override def apply[I <: Int : toI]: rnnT[I] => rnnT[I + 1] = x => {
-          val t: Learner[I * P, R + ((I + 1) * N), I * M + (R + N)] = x.prodWith(LrnrId[N])
-          val t2: Learner[P, I * M + (R + N), ((I + 1) * M) + R] = LrnrId[I * M].prodWith(nn)
+          val t: Learner[I * P, R + ((I + 1) * N), I * M + (R + N)] = x.<*>(LrnrId[N])
+          val t2: Learner[P, I * M + (R + N), ((I + 1) * M) + R] = LrnrId[I * M].<*>(nn)
           given (P + I * P =%= (I + 1) * P) with {} //We suppose this equation because the parameter type becomes 1 + P, not P + 1, through the following composition.
           val rnn: Learner[(I + 1) * P, R + ((I + 1) * N), ((I + 1) * M) + R] = (t >> t2)
           rnn
         }
       })
       val paramShared: Learner[P, R + (Length * N), Length * M + R] = recRNN.appendReparam(RdCopy[P, Length])
-      val rnnStart: Learner[0, (Length * N), R + (Length * N)] = LrnrConst[R].prodWith(LrnrId[Length * N])
-      val rnnEnd: Learner[0, (Length * M) + R, Length * M] = LrnrId[Length * M].prodWith(LrnrDiscard[R])
+      val rnnStart: Learner[0, (Length * N), R + (Length * N)] = LrnrConst[R].<*>(LrnrId[Length * N])
+      val rnnEnd: Learner[0, (Length * M) + R, Length * M] = LrnrId[Length * M].<*>(LrnrDiscard[R])
       (rnnStart >> paramShared >> rnnEnd)
     }
   }

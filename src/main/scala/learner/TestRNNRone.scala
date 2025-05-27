@@ -47,7 +47,7 @@ object TestRNNRone extends App {
       //rnnの回帰部分
       val layer1_seq: builder.Learner[?, L * (B * 1), L * (B * 1)] = lb.RNN[B * 1, B * 1, L, B * 1, P](layer1)
       //最後の系列以外の出力を削除
-      val layer2: builder.Learner[0, L * (B * 1), B * 1] = lb.LrnrDiscard[(L - 1) * B * 1].prodWith(lb.LrnrId[B * 1]).asInstanceOf
+      val layer2: builder.Learner[0, L * (B * 1), B * 1] = lb.LrnrDiscard[(L - 1) * B * 1].<*>(lb.LrnrId[B * 1]).asInstanceOf
       layer1_seq >> layer2
     }
 

@@ -22,9 +22,10 @@ trait Lens[A <: Int, B <: Int](using toI[A], toI[B]) extends MorC[Fd[A] :|: Bd[A
 
   def p(a: Reals[A], b: Reals[B]): Reals[A] = action(a)._2.action(b) 
 
-  inline def >>[C <: Int](lbc: Lens[B, C])(using toI[C]): Lens[A, C] = LensComp(this, lbc)
+  inline def >>[B2 <: Int : toI, C <: Int : toI](lbc: Lens[B2, C])(using B =%= B2)= LensComp(this, lbc.conversion[B, C])
+  inline def >>[C <: Int : toI](lbc: Lens[B, C])= LensComp(this, lbc)
 
-  inline def <*> [C <: Int, D <: Int](lens: Lens[C, D])(using toI[C], toI[D]): Lens[A + C, B + D] = LensMonProd(this, lens)
+  inline def <*> [C <: Int : toI, D <: Int : toI](lens: Lens[C, D]) = LensMonProd(this, lens)
 
   def toPara: ParaLensObv[A, B] = ParaLensObv(this)
 

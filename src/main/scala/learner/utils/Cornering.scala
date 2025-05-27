@@ -11,6 +11,20 @@ class Cornering {
 
 }
 
+
+
+trait DireEq[A <: Dire, B <: Dire]{}
+given [N<:Int, M<:Int] (using N =%= M) : DireEq[Fd[N], Fd[M]] with {}
+given [N<:Int, M<:Int] (using N =%= M) : DireEq[Bd[N], Bd[M]] with {}
+
+trait CornEq[A <: Corn, B <: Corn]{}
+given [A <: Dire, B <: Dire, As <:Corn, Bs <:Corn](using DireEq[A,B], CornEq[As, Bs]) : CornEq[A :|: As, B :|: Bs] with {}
+given CornEq[CUn, CUn] with {}
+
+given morCConv[A1 <: Corn, A2 <: Corn, B1 <:Corn, B2 <: Corn](using CornEq[A1, A2], CornEq[B1, B2]) : Conversion[MorC[A1,B1], MorC[A2,B2]] with {
+  override def apply(x: MorC[A1, B1]): MorC[A2, B2] = x.asInstanceOf
+}
+
 sealed trait Corn
 case class :|:[EL <: Dire, HL <: Corn]() extends Corn
 case class CUn() extends Corn
@@ -100,6 +114,7 @@ trait MorC[A <: Corn, B <: Corn](){
   def action : MorC.actionT[A,B]
   inline def >>[C <: Corn](mor2 : MorC[B,C]) = MorC.comp(this, mor2)
   inline def <*> [C <: Corn, D <: Corn](mor2 : MorC[C,D]) = MorC.laminate(this, mor2)
+  def conversion[A2 <:Corn, B2 <: Corn](using CornEq[A, A2], CornEq[B, B2]) : MorC[A2, B2] = this
 }
 
 object MorC{
