@@ -14,15 +14,15 @@ object Reals {
   extension [N <: Int : toI](reals: Reals[N])
     def show: String = {
       var str = ""
-      reals.foreach(x => {
+      reals.array.foreach(x => {
         str = str + ", " + String.format("%+5.3e", x)
       })
       str
     }
 
-  def create[N <: Int : toI](f: Int => Double): Reals[N] = SizedArray.create(f)
+  def create[N <: Int : toI](f: Idx[N] => Double): Reals[N] = SizedArray.create(f)
 
-  def createSeq[N <: Int : toI](f: Int => Double): Reals[N] = SizedArray.createSeq(f)
+  def createSeq[N <: Int : toI](f: Idx[N] => Double): Reals[N] = SizedArray.createSeq(f)
 
   def prodWith[N <: Int : toI, M <: Int : toI, X <: Int : toI, Y <: Int : toI](f: Reals[N] => Reals[M], g: Reals[X] => Reals[Y]): Reals[N + X] => Reals[M + Y] = SizedArray.prodWith(f, g)
 

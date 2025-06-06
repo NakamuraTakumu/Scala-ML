@@ -42,7 +42,7 @@ object TestRNN2 extends App {
     rnn = rnn.setParam(Reals.create(_ => 1))
     val output = rnn.predict(Reals.create(_ => 1))
     val t = output.divide[Length, Batch * M]
-    t.foreach(println)
+    t.array.foreach(println)
   }
 }
 

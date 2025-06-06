@@ -85,8 +85,8 @@ def laminateActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type, D <
             type CRem = CTail[C]
             type DRem = CTail[D]
             val (a, c) = x.asInstanceOf[Reals[IntA + IntC]].split[IntA,IntC](using ${toIA},${toIC})
-            val (b, remain) = ${mor1}.apply(a.asInstanceOf[Input[A,B]])
-            val (d, remain2) = ${mor2}.apply(c.asInstanceOf[Input[C,D]])
+            val (b, remain) = ${mor1}.apply(a.asInstanceOf[Input[A,B]]).asInstanceOf[(Reals[IntB],MorC[ARem,BRem])]
+            val (d, remain2) = ${mor2}.apply(c.asInstanceOf[Input[C,D]]).asInstanceOf[(Reals[IntD],MorC[CRem,DRem])]
             (b.asInstanceOf[Reals[IntB]].++(d.asInstanceOf[Reals[IntD]])(using ${toID}), 
               MorC.laminate[ARem, BRem, CRem, DRem](remain.asInstanceOf[MorC[ARem,BRem]], remain2.asInstanceOf[MorC[CRem,DRem]])
             ).asInstanceOf[RunnerResult[Laminate[A,C], Laminate[B,D]]]
@@ -116,8 +116,8 @@ def laminateActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type, D <
             type CRem = CTail[C]
             type DRem = CTail[D]
             val (b, d) = x.asInstanceOf[Reals[IntB + IntD]].split[IntB,IntD](using ${toIB}, ${toID})
-            val (a, remain) = ${mor1}.apply(b.asInstanceOf[Input[A,B]])
-            val (c, remain2) = ${mor2}.apply(d.asInstanceOf[Input[C,D]])
+            val (a, remain) = ${mor1}.apply(b.asInstanceOf[Input[A,B]]).asInstanceOf[(Reals[IntB],MorC[ARem,BRem])]
+            val (c, remain2) = ${mor2}.apply(d.asInstanceOf[Input[C,D]]).asInstanceOf[(Reals[IntD],MorC[CRem,DRem])]
             (a.asInstanceOf[Reals[IntB]].++( c.asInstanceOf[Reals[IntD]])(using ${toID}), 
               MorC.laminate[ARem, BRem, CRem, DRem](remain.asInstanceOf[MorC[ARem,BRem]], remain2.asInstanceOf[MorC[CRem,DRem]])
             ).asInstanceOf[RunnerResult[Laminate[A,C], Laminate[B,D]]]
@@ -155,8 +155,8 @@ def compActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type](using Q
       '{
         new MorC[A,C] {
           override def action = (input: Input[A, C]) => {
-            val (y, remain1) = ${mor1}.apply(input.asInstanceOf[Input[A,B]])
-            val (z, remain2) = ${mor2}.apply(y.asInstanceOf[Input[B,C]])
+            val (y, remain1) = ${mor1}.apply(input.asInstanceOf[Input[A,B]]).asInstanceOf[(Input[B,C],MorC[ARem, BRem])]
+            val (z, remain2) = ${mor2}.apply(y.asInstanceOf[Input[B,C]]).asInstanceOf[(Output[B,C], MorC[BRem, CRem])]
             type ARem = CTail[A]
             type BRem = CTail[B]
             type CRem = CTail[C]
@@ -180,8 +180,8 @@ def compActionImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type](using Q
       '{
         new MorC[A,C] {
           override def action = (input: Input[A, C]) => {
-            val (y, remain2) = ${mor2}.apply(input.asInstanceOf[Input[B,C]])
-            val (z, remain1) = ${mor1}.apply(y.asInstanceOf[Input[A,B]])
+            val (y, remain2) = ${mor2}.apply(input.asInstanceOf[Input[B,C]]).asInstanceOf[(Input[A,B],MorC[BRem, CRem])]
+            val (z, remain1) = ${mor1}.apply(y.asInstanceOf[Input[A,B]]).asInstanceOf[(Output[B,C],MorC[ARem, BRem])]
             type ARem = CTail[A]
             type BRem = CTail[B]
             type CRem = CTail[C]

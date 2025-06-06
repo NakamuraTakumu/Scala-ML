@@ -19,7 +19,7 @@ trait ParaLens[P <: Int : toI, A <: Int : toI, B <: Int : toI] extends MorC[Fd[P
   def asMorC : MorC[Fd[P+A] :|: Bd[P+A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = this
 
   def asLens : Lens[P+A, B] = {
-    val morc = asMorC
+    val morc: MorC[Fd[P + A] :|: Bd[P + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = asMorC
     new Lens[P+A, B] {
       override def action: actionT[Fd[P + A] :|: Bd[P + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = morc.action
     }
@@ -70,35 +70,6 @@ case class ParaLensMonProd[A <: Int : toI, B <: Int : toI, C <: Int : toI, D <: 
     (swapper >> prod).conversion.action
   }
 }
-
-// case class ParaLensParallel[N <: Int : toI, P <: Int : toI, A <: Int : toI, B <: Int : toI](lab: ParaLens[P, A, B]) extends ParaLens[N * P, N * A, N * B] {
-//   override def runner: ((Reals[N * P + N * A])) => (Reals[N * B], Reals[N * B] => (Reals[N * P + N * A])) = (npna:(Reals[N * P + N * A])) => {
-//     val (np, na) = npna.split[N*P, N*A]
-//     val ps = np.divide[N,P]
-//     val as = na.divide[N,A]
-//     val bs_raw = Array.ofDim[Reals[B]](toI[N])
-//     val bs_runner_raw = Array.ofDim[Reals[B] => (Reals[P+A])](toI[N])
-//     Range(0, toI[N]).foreach(i => {
-//       val (b, runnerb) = lab.runner(ps(i) ++ as(i))
-//       bs_raw(i) = b
-//       bs_runner_raw(i) = runnerb
-//     })
-//     val bs = SizedArray[N, Reals[B]](bs_raw*).flatten[B, Double]
-//     (bs, (nb: Reals[N*B]) => {
-//       val bs2 = nb.divide[N,B]
-//       val ps2_raw = Array.ofDim[Reals[P]](toI[N])
-//       val as2_raw = Array.ofDim[Reals[A]](toI[N])
-//       Range(0, toI[N]).foreach(i => {
-//         val (ps2, as2) = bs_runner_raw(i)(bs2(i)).split[P,A]
-//         ps2_raw(i) = ps2
-//         as2_raw(i) = as2
-//       })
-//       val ps2 = SizedArray[N,Reals[P]](ps2_raw*).flatten[P, Double]
-//       val as2 = SizedArray[N,Reals[A]](as2_raw*).flatten[A, Double]
-//       ps2++ as2
-//     })
-//   }
-// }
 
 case class ParaLensReparam[Q <: Int : toI, P <: Int : toI, A <: Int : toI, B <: Int : toI](lab: ParaLens[P, A, B], lens: Lens[Q, P]) extends ParaLens[Q, A, B] {
   override def action : actionT[Fd[Q + A] :|: Bd[Q + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = {

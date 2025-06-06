@@ -43,6 +43,8 @@ object TestSinApproximation extends App {
       val result = l.training(input, answer, i)
       l = result._1
     }
-    Plot.plotSingleValuePrediction(func, x => l.predict(Reals.createSeq[batch](i => if (i == 0) x else 0))(0))
+    Plot.plotSingleValuePrediction(func, x => {
+      l.predict(Reals.createSeq[batch](i => if (i.int == 0) x else 0)).array(0)
+    })
   }
 }

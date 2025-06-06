@@ -18,6 +18,7 @@ import java.time.format.DateTimeFormatter
 import scala.Tuple
 import scala.annotation.targetName
 import scala.util.Random
+import scala.reflect.ClassTag
 
 type losslens = ForallInt[({type H[A <: Int] = LossLens[A]})#H]
 
@@ -116,7 +117,7 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
       val loss_default = loss.apply[M].loss(arch.g(getParam, input), answer)
       val numeric_grad_param = Range(0, toI[P]).map(i => {
         val patched = Reals.createSeq[P](j => {
-          if (j == i) getParam(i) + delta else getParam(j)
+          if (j.int == i) getParam(Idx[P](i)) + delta else getParam(j)
         })
 
         val loss_patched = loss.apply[M].loss(arch.g(patched, input), answer)
@@ -125,7 +126,7 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
 
       val numeric_grad_input = Range(0, toI[N]).map(i => {
         val patched = Reals.createSeq[N](j => {
-          if (j == i) input(i) + delta else input(j)
+          if (j.int == i) input(Idx[N](i)) + delta else input(j)
         })
 
         val loss_patched = loss.apply[M].loss(arch.g(getParam, patched), answer)
@@ -133,10 +134,10 @@ class LearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val optim: optimlen
       })
       println("------------------------------------------------")
       println("auto_p    " + numeric_grad_param)
-      println("numeric_p " + gradparam.toVector)
+      println("numeric_p " + gradparam.array.toVector)
       println("------------------------------------------------")
       println("auto_i    " + numeric_grad_input)
-      println("numeric_i " + gradinput.toVector)
+      println("numeric_i " + gradinput.array.toVector)
       println("------------------------------------------------")
     }
 

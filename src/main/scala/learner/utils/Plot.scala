@@ -57,10 +57,10 @@ object Plot {
     frame.setTitle("Losses")
 
     val serieses = new XYSeriesCollection();
-    sizedArray.foreach(x => {
+    sizedArray.array.foreach(x => {
       val series = new XYSeries(x._1)
       Range(0, toI[N]).foreach(times => {
-        series.add(times, x._2(times))
+        series.add(times, x._2(Idx[N](times)))
       })
       serieses.addSeries(series)
     })

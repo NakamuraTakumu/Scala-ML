@@ -37,7 +37,7 @@ object TestGDandAdam extends App {
     l = l.initialize_param(new Random(19875))
     l2 = l2.initialize_param(new Random(19875))
     val func: Double => Double = (x: Double) => Math.sin(x * Math.PI * 2)
-    val training = 1
+    val training = 1000
     val losses = Array.ofDim[Double](training)
     val losses2 = Array.ofDim[Double](training)
 
@@ -45,7 +45,7 @@ object TestGDandAdam extends App {
     for (i <- 0 until training) {
       val input: Reals[batch * 1] = Reals.create[batch](i => rnd.nextDouble()).conversion
       val answer: Reals[batch * 1] = Reals.create[batch](i => func(input(i))).conversion
-      l.testAutomaticDiff(0.001, input, answer)
+      //l.testAutomaticDiff(0.001, input, answer)
       val result1 = l.training(input, answer, i)
       val result2 = l2.training(input, answer, i)
       l = result1._1
@@ -53,8 +53,12 @@ object TestGDandAdam extends App {
       losses(i) = result1._2
       losses2(i) = result2._2
     }
-    Plot.plotSingleValuePrediction(func, x => l.predict(Reals.createSeq[batch](i => if (i == 0) x else 0).conversion)(0))
-    Plot.plotSingleValuePrediction(func, x => l2.predict(Reals.createSeq[batch](i => if (i == 0) x else 0).conversion)(0))
+    Plot.plotSingleValuePrediction(func, x => {
+      l.predict(Reals.createSeq[batch](i => if (i.int == 0) x else 0).conversion)(Idx[batch](0))
+    })
+    Plot.plotSingleValuePrediction(func, x => {
+      l2.predict(Reals.createSeq[batch](i => if (i.int == 0) x else 0).conversion)(Idx[batch](0))
+    })
     Plot.plotlosses(SizedArray[2, (String, Reals[training.type])](("adam", Reals(losses *)), ("gd", Reals(losses2 *))))
     //makeGraph(func, x => l.predict(Reals(x))(0))
   }

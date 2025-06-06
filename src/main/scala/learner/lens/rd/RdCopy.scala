@@ -26,7 +26,7 @@ case class RdCopy[N <: Int : toI, M <: Int : toI](val averaging: Boolean) extend
   override def p(a: Reals[N], b: Reals[M * N]): Reals[N] = {
     var output = Reals.create[N](_ => 0.0)
     val bs = b.divide[M, N]
-    bs.foreach(i => {
+    bs.array.foreach(i => {
       output = output.map2(i, x => y => x + y)
     })
     if (averaging) {
