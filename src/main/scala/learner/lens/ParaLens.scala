@@ -25,6 +25,10 @@ trait ParaLens[P <: Int : toI, A <: Int : toI, B <: Int : toI] extends MorC[Fd[P
     }
   }
 
+  given paraLensConv[P <: Int : toI, A <: Int : toI, B <: Int : toI, P2 <: Int : toI, A2 <: Int : toI, B2 <: Int : toI](using P =%= P2, A =%= A2, B =%= B2)
+  : Conversion[ParaLens[P, A, B], ParaLens[P2, A2, B2]] with
+    def apply(l: ParaLens[P, A, B]): ParaLens[P2, A2, B2] = l.asInstanceOf[ParaLens[P2, A2, B2]]
+
   override def action: actionT[Fd[P + A] :|: Bd[P + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = (pa : Reals[P+A]) => {
     val (param, a) = pa.split[P,A]
     (g(param,a), new MorC[Bd[P+A] :|: CUn, Bd[B] :|: CUn] {

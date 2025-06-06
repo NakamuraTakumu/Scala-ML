@@ -4,6 +4,8 @@ import learner.utils.MorC.actionT
 import learner.utils.*
 import learner.utils.given
 import learner.BayesLearner.*
+import scala.util.Random
+import learner.utils.SizedArray.create
 
 
 type Stoc[A<: Int, B<: Int] = Reals[B*A]
@@ -13,7 +15,6 @@ case class BayesLearner [P <:Int : toI, A<: Int : toI, B <: Int : toI](arch : St
   override def action: actionT[Fd[P + A] :|: Bd[P + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = (pa: Reals[P+A]) =>{
     val (p,a) = pa.split[P,A]
     val pa_join : Stoc[1, P <**> A] = join[P,A](p,a)
-    //val pred: Reals[B] = BayesLearner.comp(pa_join,arch)
     val (pred, inv) = bayesianInv(pa_join, arch)
     (pred, new MorC[Bd[P + A] :|: CUn, Bd[B] :|: CUn]{
       override def action: actionT[Bd[P + A] :|: CUn, Bd[B] :|: CUn] = (b : Reals[B]) =>{
@@ -25,6 +26,34 @@ case class BayesLearner [P <:Int : toI, A<: Int : toI, B <: Int : toI](arch : St
       }
     })
   }
+}
+
+object TestBayes extends App{
+  type P = 4
+  type A = 5
+  type B = 10
+  val rnd = new Random(234523)
+  val arch : Stoc[P <**> A, B] = StocfromFunc[P <**> A, B](x => {
+    val (p, a) = Idx.idx2Cord(x)
+    Idx[B]((p * a).int / 2)
+  })
+  val true_param:Stoc[1, P] = normalize(Reals[P](0,1,0,0))
+
+  val learner = BayesLearner(arch)
+  var param: Stoc[1, P] = Reals.create[P](_ => 1.0 / toI[P])
+  println(s"param : $param")
+  Range(0, 10).foreach(_ =>{
+    val input : Stoc[1, A] = normalize(Reals.create[A](_ => rnd.nextDouble()))
+    val param_input : Stoc[1, P <**> A] = join[P,A](param, input)
+    val param_true_input : Stoc[1, P <**> A] = join[P,A](true_param, input)
+
+    val answer : Stoc[1, B] = comp(param_true_input, arch)
+    val (pred, remain) = learner.action(param ++ input)
+    val mod_param_input = remain.action(answer)
+    val (mod_param, mod_input) = mod_param_input.split[P,A]
+    param = mod_param
+    println(s"param : $param")
+  })
 }
 
 object BayesLearner{
@@ -41,7 +70,6 @@ object BayesLearner{
 
   // identity morphisms
   def id[A<:Int : toI]:Stoc[A,A] = StocfromFunc(x => x)
-
   
   // composition of morphisms
   def comp[A <: Int : toI, B <: Int : toI, C <: Int : toI](f : Stoc[A,B], g : Stoc[B,C]) : Stoc[A,C] ={
@@ -58,7 +86,26 @@ object BayesLearner{
   // disintegration, which is depend on implementation of markov category
   def disintegration[A<:Int:toI,B<:Int:toI](joint : Stoc[1, A <**> B]): (Stoc[1,B], Stoc[B,A]) ={
     val marginalized = comp(joint, marginalR[A,B])
-    (marginalized, SizedArray.create[A, Reals[B]](ia => Reals.create(ib => joint(cord2Ind[A,B](ia,ib)) * marginalized(ib))).flatten)
+    val inv:Stoc[B,A] = SizedArray.create[A, Reals[B]](ia => Reals.create(ib => 
+      joint(cord2Ind[A,B](ia,ib)) * marginalized(ib))
+    ).flatten[B,Double]
+    val inv_n: Stoc[B,A] = normalizeCond(inv)
+    (marginalized, inv_n)
+  }
+
+  def normalize[A <: Int : toI] (a : Reals[A]) : Stoc[1,A] ={
+    val sum = a.sum
+    val sum_nonzero = if (sum == 0) Math.pow(10,-10) else sum
+    a.map(x => x / sum_nonzero)
+  }
+
+  def normalizeCond[A <: Int : toI, B <: Int : toI] (a : Stoc[A,B]) : Stoc[A,B] ={
+    val t : Reals[A*B] = a.transpose[B, A].divide[A,B].map(x => normalize(x)).flatten[B * 1, Double]
+    t.transpose[A,B]
+  }
+
+  def isNormalized[A <: Int : toI](a : Stoc[1,A], abs : Double = 0.1) = {
+    (1 - a.sum).abs <= abs
   }
 
   // utility functions consists of category Stoch components

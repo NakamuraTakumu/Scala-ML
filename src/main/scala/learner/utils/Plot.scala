@@ -59,8 +59,8 @@ object Plot {
     val serieses = new XYSeriesCollection();
     sizedArray.array.foreach(x => {
       val series = new XYSeries(x._1)
-      Range(0, toI[N]).foreach(times => {
-        series.add(times, x._2(Idx[N](times)))
+      Idx.foreach[N](times => {
+        series.add(times.int, x._2(times))
       })
       serieses.addSeries(series)
     })

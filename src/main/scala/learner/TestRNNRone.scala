@@ -61,7 +61,7 @@ object TestRNNRone extends App {
     val step_rnn = 1d / 100d
     Range(0, training).foreach(i => {
       val starts = Reals.createSeq[B](j => random.nextDouble())
-      val input: Reals[L * (B * N)] = starts.flatMap(start => Reals.createSeq[L](j => input_func(start + j * step_rnn))).transpose[B, L]
+      val input: Reals[L * (B * N)] = starts.flatMap(start => Reals.createSeq[L](j => input_func(start + j.int * step_rnn))).transpose[B, L]
       val answer = starts.map(start => input_func(start + toI[L] * step_rnn))
       //rnn.testAutomaticDiff(0.0001, input,answer)
       val result = rnn.training(input, answer, i)
@@ -84,7 +84,7 @@ object TestRNNRone extends App {
 
     rnn_single = rnn_single.setParam(rnn.params.asInstanceOf)
     var input_plot = Reals.createSeq[L](j => {
-      input_func(0 + step_rnn * j)
+      input_func(0 + step_rnn * j.int)
     })
 
     println(input_plot)

@@ -18,16 +18,16 @@ import java.util.stream.IntStream
 
 //32936
 object Matrix {
-  def cordToIndex[H <: Int, W <: Int](using toI[H], toI[W])(h: Int, w: Int): Int = {
-    require(0 <= w && w < toI[W])
-    require(0 <= h && h < toI[H])
-    w + (h * toI[W])
-  }
+  // def cordToIndex[H <: Int, W <: Int](using toI[H], toI[W])(h: Int, w: Int): Int = {
+  //   require(0 <= w && w < toI[W])
+  //   require(0 <= h && h < toI[H])
+  //   w + (h * toI[W])
+  // }
 
-  def indexToCord[H <: Int, W <: Int](using toI[H], toI[W])(i: Int): (Int, Int) = {
-    require(0 <= i && i < (toI[W] * toI[H]))
-    (i / toI[W], i % toI[W])
-  }
+  // def indexToCord[H <: Int, W <: Int](using toI[H], toI[W])(i: Int): (Int, Int) = {
+  //   require(0 <= i && i < (toI[W] * toI[H]))
+  //   (i / toI[W], i % toI[W])
+  // }
 
   def addVec[N <: Int : toI](a: Reals[N], b: Reals[N], a_sc: Double = 1, b_sc: Double = 1): Reals[N] = {
     val kernel = KernelAddVec(toI[N])

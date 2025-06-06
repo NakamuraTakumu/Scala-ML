@@ -8,6 +8,7 @@ import learner.utils.given
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
 import learner.utils.MorC.actionT
 
+
 trait Lens[A <: Int, B <: Int](using toI[A], toI[B]) extends MorC[Fd[A] :|: Bd[A] :|: CUn,Fd[B] :|: Bd[B] :|: CUn]{
   override def action: actionT[Fd[A] :|: Bd[A] :|: CUn,Fd[B] :|: Bd[B] :|: CUn] = (a : Reals[A]) => {
     (g(a), 
@@ -31,6 +32,10 @@ trait Lens[A <: Int, B <: Int](using toI[A], toI[B]) extends MorC[Fd[A] :|: Bd[A
 
   def conversion[A2 <: Int : toI, B2 <: Int : toI](using A =%= A2, B =%= B2): Lens[A2, B2] = this
 }
+
+given lensConv[A <: Int : toI, B <: Int : toI, A2 <: Int : toI, B2 <: Int : toI](using A =%= A2, B =%= B2)
+: Conversion[Lens[A, B], Lens[A2, B2]] with
+  def apply(l: Lens[A, B]): Lens[A2, B2] = l.asInstanceOf[Lens[A2, B2]]
 
 case class ParaLensObv[A <: Int : toI, B <: Int : toI](lab: Lens[A, B]) extends ParaLens[0, A, B] {
   override def g(p: Reals[0], a: Reals[A]): Reals[B] = lab.g(a)

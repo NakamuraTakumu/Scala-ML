@@ -16,7 +16,7 @@ object Idx{
   inline def Int2Idx[N <: Int : toI](i : Int) : Idx[N] = ${Int2IdxImpl[N]('i)}
 
   def foreach[N <: Int : toI](f : Idx[N] => Unit) ={
-      Range(0, toI[N]).foreach(x => f(Idx(x)))
+    Range(0, toI[N]).foreach(x => f(Idx(x)))
   }
 
   def cord2Idx[H <: Int : toI, W <: Int : toI](h: Idx[H], w: Idx[W]): Idx[H * W] = {

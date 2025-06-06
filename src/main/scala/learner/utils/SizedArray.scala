@@ -96,25 +96,28 @@ case class SizedArray[N <: Int : toI, T: ClassTag](params: T*) extends Iterable[
   def flatMap[M <: Int : toI, S: ClassTag](f: T => SizedArray[M, S]): SizedArray[N * M, S] = SizedArray[N * M, S](array.flatMap(f) *)
 
   def flatten[M <: Int : toI, S: ClassTag](using T =:= SizedArray[M, S]): SizedArray[N * M, S] = SizedArray(array.flatten[S] *)
+  // def flatten[M <: Int : toI, S: ClassTag, M2 <: Int : toI, S2: ClassTag](using T =:= SizedArray[M2, S2], isSizedArrayEq[M, M2, S, S2]): SizedArray[N * M, S] = 
+  //   SizedArray(array.flatten[S2].asInstanceOf *)
 
   def length: Int = array.length
 
   def apply(i: Idx[N]): T = array.apply(i.int)
   inline def apply(i: Int): T = apply(Idx.Int2Idx[N](i))
 
-  // def apply[M <: Int : toI](using compiletime.ops.int.<[M,N] =:= true, compiletime.ops.int.<=[0, M] =:= true): T = array.apply(toI[M])
-  
-  // inline def apply[M <: Int](i : Int): T = ${applyImpl('this, 'i)}
-  //def apply(i: Int): T = array.apply(i)
-
   def conversion[M <: Int : toI](using N =%= M): SizedArray[M, T] = this
 }
+
+trait isSizedArrayEq[N <: Int, M<:Int, T, S]
+given[N<:Int : toI, M<: Int: toI, T](using N =%= M) : isSizedArrayEq[N,M,T,T] with {}
+given[N<:Int : toI, M<: Int: toI, N2<:Int : toI, M2<: Int: toI, T](using N =%= M, isSizedArrayEq[N2, M2, T, T]) : isSizedArrayEq[N,M,SizedArray[N2,T],SizedArray[M2, T]] with {}
+
+given sizedArrayConv[N <: Int : toI, M <: Int : toI, T: ClassTag, S: ClassTag](using isSizedArrayEq[N,M,T,S]): Conversion[SizedArray[N, T], SizedArray[M, S]] with
+  def apply(l: SizedArray[N, T]): SizedArray[M, S] = l.asInstanceOf
 
 object SizedArray {
 
   // indexを引数にとるλ式からRealsを作成
   def create[N <: Int : toI, T: ClassTag](f: Idx[N] => T): SizedArray[N, T] = {
-    //apply[N](IntStream.range(0,toI[N]).boxed().parallel().map[Double](x => f(x)).toList*)
     SizedArray[N, T](Range(0, toI[N]).map(x => f(Idx(x))).toArray *)
   }
 

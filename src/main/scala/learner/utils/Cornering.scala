@@ -42,72 +42,7 @@ type IntFromDire[A <: Dire] <: Int = A match {
 }
 
 object Test extends App{
-  // test1
-  // inline def test1 = {
-  //   val lens1 : MorC[Fd[1] :|: Bd[1] :|: CUn, Fd[1] :|: Bd[1] :|: CUn] = new MorC[Fd[1] :|: Bd[1] :|: CUn, Fd[1] :|: Bd[1] :|: CUn] {
-  //   override def action: actionT[Fd[1] :|: Bd[1] :|: CUn, Fd[1] :|: Bd[1] :|: CUn] = x =>{
-  //     (Reals(x(0) * 2), new MorC[Bd[1] :|: CUn, Bd[1] :|: CUn] {
-  //       override def action: actionT[Bd[1] :|: CUn, Bd[1] :|: CUn] = y => Reals(x(0) + y(0))
-  //     })
-  //   }
-  //   }
 
-  //   val lens2 : MorC[Fd[1] :|: Bd[1] :|: CUn, Fd[1] :|: Bd[1] :|: CUn] = new MorC[Fd[1] :|: Bd[1] :|: CUn, Fd[1] :|: Bd[1] :|: CUn] {
-  //     override def action: actionT[Fd[1] :|: Bd[1] :|: CUn, Fd[1] :|: Bd[1] :|: CUn] = x =>{
-  //       (Reals(x(0) * 4), new MorC[Bd[1] :|: CUn, Bd[1] :|: CUn] {
-  //         override def action: actionT[Bd[1] :|: CUn, Bd[1] :|: CUn] = y => Reals(x(0) - y(0))
-  //       })
-  //     }
-  //   }
-
-  //   val lens12 = MorC.comp(lens1, lens2)
-  //   val (output,remain) = lens12.action.apply(Reals(1))
-  //   println(output)
-  //   println(remain.action.apply(Reals(1)))
-
-  //   println("------------------------------")
-  //   val lensl12 = MorC.laminate(lens1, lens2)
-  //   val (output12, remain12) = lensl12.action.apply(Reals(1,1))
-  //   println(output12)
-  //   println(remain12.action.apply(Reals(1,1)))
-  //   println("------------------------------")
-  //   val (output1, remain1) = lens1.action.apply(Reals(1))
-  //   println(output1)
-  //   println(remain1.action.apply(Reals(1)))
-  //   println("------------------------------")
-  //   val (output2, remain2) = lens2.action.apply(Reals(1))
-  //   println(output2)
-  //   println(remain2.action.apply(Reals(1)))
-  // }
-  // // summon[test3 =:= Fd[10] :: Bd[10] :: Fd[4] :: Bd[4]]
-  // // val test : (Fd[4] :: Bd[4]) = 5
-  // println(2145)
-  // // val t : RunnerType[Fd[1] :|: Bd[2] :|: CUn, Fd[3] :|: Bd[4] :|: CUn] = 5.asInstanceOf[Reals[1] => (Reals[3], Reals[4] => Reals[2])]
-  // // val t2 : RunnerType[Fd[1] :|: Fd[2] :|: CUn, Fd[3] :|: Fd[4] :|: CUn] = 5.asInstanceOf[Reals[1] => (Reals[3], Reals[2] => Reals[4])]
-  // val t3 : MorC[Fd[1] :|: Bd[3] :|: CUn, Fd[2] :|: Bd[4] :|: CUn] = 3.asInstanceOf
-  // val (_ , t4) = t3.action(Reals[1](3))
-  // val t5 = t4.action(Reals[4](4))
-  // val t6 = MorFd((x: Reals[4]) => x.map(a => 2*a))
-  // val t7 = MorFd((x: Reals[4]) => x.map(a => a+1))
-  // val t8 = MorC.comp(t6, t7)
-  // val t9 = t8.action.apply(Reals[4](3,5,6,2))
-  // println(t9)
-
-  // val lens1 = new Lens[1, 1]{
-  //   override def g(a: Reals[1]): Reals[1] = a.map(x => 2*x)
-  //   override def p(a: Reals[1], b: Reals[1]): Reals[1] = Reals[1](a(0) + b(0))
-  // }.getMorC
-
-  // val lens2 = new Lens[1, 1]{
-  //   override def g(a: Reals[1]): Reals[1] = a.map(x => 3*x)
-  //   override def p(a: Reals[1], b: Reals[1]): Reals[1] = Reals[1](a(0) - b(0))
-  // }.getMorC
-
-  // val lens12 = MorC.comp(lens1,lens2)
-
-  // val (output, remain) = lens12.action.apply(Reals(4))
-  // print(output)
-  // print(remain.action.apply(Reals(2)))
 }
 
 trait MorC[A <: Corn, B <: Corn](){
@@ -173,27 +108,3 @@ object MorC{
     case _ => Nothing
   }
 }
-
-// case class MorFd[A <: Int : toI, B <: Int : toI](f: Reals[A] => Reals[B]) extends MorC[Fd[A] :|: CUn, Fd[B] :|: CUn]{
-//   override inline def action = f
-// }
-
-// case class MorBd[A <: Int : toI, B <: Int : toI](f: Reals[A] => Reals[B]) extends MorC[Bd[B] :|: CUn, Bd[A] :|: CUn]{
-//   override inline def action = f
-// }
-
-// case class CounitC[A <: Int : toI]() extends MorC[Fd[A] :|: Bd[A] :|: CUn, Fd[0] :|: Bd[0] :|: CUn]{
-//   override inline def action = (input1 : Reals[A]) => {
-//     (Reals.empty, new MorC[Bd[A] :|: CUn, Bd[0] :|: CUn] {
-//       override def action = (input2: Reals[0]) => input1
-//     })
-//   }
-// }
-
-// case class UnitC[A <: Int : toI]() extends MorC[Bd[0] :|: Fd[0] :|: CUn, Bd[A] :|: Fd[A] :|: CUn]{
-//   override inline def action = (input1 : Reals[A]) => {
-//     (Reals.empty, new MorC[Fd[0] :|: CUn, Fd[A] :|: CUn] {
-//       override def action = (input2: Reals[0]) => input1
-//     })
-//   }
-// }
