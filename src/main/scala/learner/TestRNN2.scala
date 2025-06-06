@@ -33,12 +33,12 @@ object TestRNN2 extends App {
     type R = 2
     type Length = 10
     type Batch = 10
-    val builder = new LearnerBuilder(QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
+    val builder = new GDLearnerBuilder(QuadraticErrorFA,QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
     //val builder = new LearnerBuilder(QuadraticErrorFA, gradientDescentFA(0.01))
     val lb = builder.Learner
-    val layer1: builder.Learner[0 + (M + R + ((R + N) * (M + R)) + 0), (Batch * R) + (Batch * N), (Batch * M) + (Batch * R)] = lb(LensZip[Batch, R, N]()) >> lb.LrnrLayerNonePar[Batch, R + N, M + R] >> lb(LensUnzip[Batch, M, R]())
+    val layer1: builder.GDLearner[0 + (M + R + ((R + N) * (M + R)) + 0), (Batch * R) + (Batch * N), (Batch * M) + (Batch * R)] = lb(LensZip[Batch, R, N]()) >> lb.LrnrLayerNonePar[Batch, R + N, M + R] >> lb(LensUnzip[Batch, M, R]())
     type P = layer1.paramT
-    var rnn = lb.RNN[Batch * N, Batch * M, Length, Batch * R, P](layer1)
+    var rnn = lb.RNN[Batch * N, Batch * M, Length, Batch * R, P](layer1.asInstanceOf)
     rnn = rnn.setParam(Reals.create(_ => 1))
     val output = rnn.predict(Reals.create(_ => 1))
     val t = output.divide[Length, Batch * M]

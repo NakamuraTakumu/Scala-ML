@@ -32,12 +32,12 @@ object TestRNNRone extends App {
     type Mid = 50
     type L = 5 //length of rnn
     type B = 64 //batch size
-    val builder: LearnerBuilder[Quadrupling] = new LearnerBuilder(QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
+    val builder: GDLearnerBuilder[Quadrupling] = new GDLearnerBuilder(QuadraticErrorFA,QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
     val lb = builder.Learner
 
-    def constructLearner[L <: Int : toI, B <: Int : toI, Mid <: Int : toI](): (builder.Learner[?, L * (B * 1), B * 1]) = {
-      val t: builder.Learner[0, B * 1, (B * 1) + (B * 1)] = lb(RdCopy[B * 1, 2]).asInstanceOf
-      val layer1: builder.Learner[?, (B * 1) + (B * 1), (B * 1) + (B * 1)] =
+    def constructLearner[L <: Int : toI, B <: Int : toI, Mid <: Int : toI](): (builder.GDLearner[?, L * (B * 1), B * 1]) = {
+      val t: builder.GDLearner[0, B * 1, (B * 1) + (B * 1)] = lb(RdCopy[B * 1, 2]).asInstanceOf
+      val layer1: builder.GDLearner[?, (B * 1) + (B * 1), (B * 1) + (B * 1)] =
         (lb(LensZip[B, 1, 1]()) >> lb.LrnrLayerTanhPar[B, 1 + 1, Mid] >> lb.LrnrLayerTanhPar[B, Mid, 1] >> t)
       type P = layer1.paramT
 
@@ -45,9 +45,9 @@ object TestRNNRone extends App {
         override def v: Int = layer1.arch.paramLength
       }
       //rnnの回帰部分
-      val layer1_seq: builder.Learner[?, L * (B * 1), L * (B * 1)] = lb.RNN[B * 1, B * 1, L, B * 1, P](layer1)
+      val layer1_seq: builder.GDLearner[?, L * (B * 1), L * (B * 1)] = lb.RNN[B * 1, B * 1, L, B * 1, P](layer1.asInstanceOf)
       //最後の系列以外の出力を削除
-      val layer2: builder.Learner[0, L * (B * 1), B * 1] = lb.LrnrDiscard[(L - 1) * B * 1].<*>(lb.LrnrId[B * 1]).asInstanceOf
+      val layer2: builder.GDLearner[0, L * (B * 1), B * 1] = lb.LrnrDiscard[(L - 1) * B * 1].<*>(lb.LrnrId[B * 1]).asInstanceOf
       layer1_seq >> layer2
     }
 
@@ -80,7 +80,7 @@ object TestRNNRone extends App {
     val series_ans = new XYSeries("ans")
     val series_pred = new XYSeries("pred")
 
-    var rnn_single: builder.Learner[?, L * (1 * N), 1 * M] = constructLearner[L, 1, Mid]()
+    var rnn_single: builder.GDLearner[?, L * (1 * N), 1 * M] = constructLearner[L, 1, Mid]()
 
     rnn_single = rnn_single.setParam(rnn.params.asInstanceOf)
     var input_plot = Reals.createSeq[L](j => {

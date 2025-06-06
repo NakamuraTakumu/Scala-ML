@@ -1,9 +1,9 @@
 package learner.utils
 
-import learner.LearnerBuilder
+import learner.GDLearnerBuilder
 import learner.lens.rd.RdCopy
 
-case class Ignoring[A <:Int : toI, P<:Int : toI, Q<:Int: toI, S[_ <: Int] <: Int](learnerBuilder: LearnerBuilder[S]){
+case class Ignoring[A <:Int : toI, P<:Int : toI, Q<:Int: toI, S[_ <: Int] <: Int](learnerBuilder: GDLearnerBuilder[S]){
   // def runner : Reals[Q+P+A] => (Reals[P+A], Reals[P+A] => (Reals[Q+A], Reals[Q+A] => Reals[Q+P+A]))  = (qpa : Reals[Q+P+A]) =>{
   //   val (qp, input) = qpa.split[Q + P,A]
   //   val (param2, param1) = qp.split[Q,P]

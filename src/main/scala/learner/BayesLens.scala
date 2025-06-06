@@ -11,7 +11,14 @@ import learner.utils.SizedArray.create
 type Stoc[A<: Int, B<: Int] = Reals[B*A]
 type <**>[A<: Int, B<: Int] = A * B
 
-case class BayesLearner [P <:Int : toI, A<: Int : toI, B <: Int : toI](arch : Stoc[P*A,B]) extends ParaLens[P,A,B] {
+class BayesLearner[P <:Int : toI, N<: Int : toI, M <: Int : toI](arch : Stoc[P*N,M], param : Reals[P]) extends BayesLens[P,N,M](arch) with Learner[P,N,M, BayesLearner[P,N,M]]{
+  override def getParam : Reals[P] = param
+  override def setParam(newparam : Reals[P]) : BayesLearner[P,N,M] = new BayesLearner(arch, newparam)
+  override def initialize_param(random: Random): BayesLearner[P,N,M] = new BayesLearner(arch, Reals.create[P](_ => 1.0 / toI[P]))
+  override def lossFunc : (Reals[M], Reals[M]) => Double = ((x, y) => 0)
+}
+
+case class BayesLens [P <:Int : toI, A<: Int : toI, B <: Int : toI](arch : Stoc[P*A,B]) extends ParaLens[P,A,B] {
   override def action: actionT[Fd[P + A] :|: Bd[P + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = (pa: Reals[P+A]) =>{
     val (p,a) = pa.split[P,A]
     val pa_join : Stoc[1, P <**> A] = join[P,A](p,a)
@@ -39,7 +46,7 @@ object TestBayes extends App{
   })
   val true_param:Stoc[1, P] = normalize(Reals[P](0,1,0,0))
 
-  val learner = BayesLearner(arch)
+  val learner = BayesLens(arch)
   var param: Stoc[1, P] = Reals.create[P](_ => 1.0 / toI[P])
   println(s"param : $param")
   Range(0, 10).foreach(_ =>{

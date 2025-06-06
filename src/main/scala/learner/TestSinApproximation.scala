@@ -28,14 +28,14 @@ object TestSinApproximation extends App {
     type width = 50
     type N = 1
     type M = 1
-    val lb = new LearnerBuilder(QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
+    val lb = new GDLearnerBuilder(QuadraticErrorFA,QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
     val lo = lb.Learner
     var l = lo.LrnrLayerReLUPar2[batch, N, width] >> lo.LrnrLayerReLUPar2[batch, width, width] >> lo.LrnrLayerReLUPar2[batch, width, width] >> lo.LrnrLayerNonePar2[batch, width, M]
 
     val rnd = new Random(148654)
     l = l.initialize_param(rnd)
     val func: Double => Double = (x: Double) => Math.sin(x * Math.PI * 2)
-    val training = 10000
+    val training = 1000
 
     for (i <- 0 until training) {
       val input = Reals.create[batch * N](i => rnd.nextDouble())

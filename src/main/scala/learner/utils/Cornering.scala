@@ -11,8 +11,6 @@ class Cornering {
 
 }
 
-
-
 trait DireEq[A <: Dire, B <: Dire]{}
 given [N<:Int, M<:Int] (using N =%= M) : DireEq[Fd[N], Fd[M]] with {}
 given [N<:Int, M<:Int] (using N =%= M) : DireEq[Bd[N], Bd[M]] with {}

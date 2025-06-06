@@ -25,8 +25,8 @@ object TestGDandAdam extends App {
     //type batch = 30
     type batch = 30
     type width = 30
-    val lb = new LearnerBuilder(QuadraticErrorFA, adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
-    val lb2 = new LearnerBuilder(QuadraticErrorFA, gradientDescentFA(0.01))
+    val lb = new GDLearnerBuilder(QuadraticErrorFA,QuadraticErrorFA , adamFA(lr = 0.001, beta1 = 0.9, beta2 = 0.999, delta = Math.pow(10, -8)))
+    val lb2 = new GDLearnerBuilder(QuadraticErrorFA,QuadraticErrorFA, gradientDescentFA(0.01))
 
     val lo = lb.Learner
     val lo2 = lb2.Learner
