@@ -1,42 +1,45 @@
 package learner.utils
 
 import learner.utils.FreeCornering.compFreeCornering
+import learner.utils.FreeCornering.eraseUnit
+import learner.utils.FreeCornering.MSL2FC
 
 trait FreeCornering[A <: Corn, B <: Corn]{
   type Araw <: Corn
   type Braw <: Corn
   val msl : MSLens[Araw, Braw]
 }
+
 object FreeCornering{
+  def MSL2FC[A <: Corn, B<: Corn](msl : MSLens[A,B]) = new FreeCornering[eraseUnit[A], eraseUnit[B]] {
+    type Araw = A
+    type Braw = B
+    override val msl: MSLens[A, B] = msl
+  }
+
+  transparent inline def comp[A<:Corn,B<:Corn,C<:Corn](fc1 : FreeCornering[A,B], fc2 : FreeCornering[B,C]) = ${FreeCorneringMacro.compImpl[A,B,C, fc1.Araw, fc1.Braw, fc2.Araw, fc2.Braw]('fc1,'fc2)}
   transparent inline def compFreeCornering[A <: Corn, B1 <: Corn, B2 <: Corn, C <: Corn](msl1 : MSLens[A,B1], msl2 : MSLens[B2, C]) = ${FreeCorneringMacro.compFreeCorneringImpl[A,B1,B2, C]('msl1, 'msl2)}
+  
+  type eraseUnit[A <: Corn] <: Corn = A match{
+    case Fd[0] => A
+    case Bd[0] => A
+    case Dire => A
+    case l <*> r => (eraseUnit[l], eraseUnit[r]) match{
+      case (Fd[0], Fd[0]) => Fd[0]
+      case (Bd[0], Bd[0]) => Bd[0]
+      case (Fd[0], Bd[0]) => Fd[0] 
+      case (Bd[0], Fd[0]) => Fd[0]
+      case (Fd[0], Corn) => eraseUnit[r]
+      case (Bd[0], Corn) => eraseUnit[r]
+      case (Corn, Fd[0]) => eraseUnit[l]
+      case (Corn, Bd[0]) => eraseUnit[l]
+      case (Corn, Corn) => eraseUnit[l] <*> eraseUnit[r]
+    }
+  }
 }
 
 object testFC extends App{
-  val t = IdFd[3]()
-  val u = IdFd[0]()
-  val test1 = t <*> u
-  val test2 = u <*> t
-  val test12 = compFreeCornering(test1,test2)
-  // type u = Fd[0]
-  // type d = Bd[4]
-  // type test1 = u <*> (d <*> (u <*> d))
-  // type test2 = d <*> (d <*> (u <*> u))
-  // val testtype = test[test1, test1, test2, test2]
+
 }
 
 transparent inline def test[A<:Corn, B1<:Corn, B2<:Corn, C<:Corn] = ${FreeCorneringMacro.testTypeFunc[A,B1,B2, C]}
-
-trait FreeCornEqual[A <: Corn, B <: Corn]{}
-// inline given [A<:Corn, B<:Corn]: FreeCornEqual[A,B] = ${FreeCorneringMacro.typesEqualImpl[A,B]}
-object FreeCornEqual{
-  def instance[A<:Corn,B<:Corn]= new FreeCornEqual[A,B] {}
-  def test [A<:Corn, B<:Corn, N <:Int, M<:Int]={
-    //summon[FreeCornEqual[Fd[N] <*> Fd[M], Fd[N + M]]]
-    // summon[FreeCornEqual[Fd[0] <*> A, A]]
-    // summon[FreeCornEqual[Fd[0] <*> Fd[0], Fd[0]]]
-    // summon[FreeCornEqual[Bd[0] <*> Fd[0], Fd[0]]]
-    // summon[FreeCornEqual[Bd[0] <*> Fd[0], Bd[0]]]
-    // summon[FreeCornEqual[Bd[4] <*> Fd[0], Bd[4]]]
-
-  }
-}

@@ -6,10 +6,20 @@ import learner.utils.{given_toI_+, given_toI_*, given_toI_N}
 import learner.utils.given
 import scala.util.NotGiven
 import scala.compiletime.ops.int
+import learner.utils.FreeCornering.compFreeCornering
+import learner.utils.FreeCornering.MSL2FC
+import learner.utils.FreeCornering.eraseUnit
 
 object Test {
   def main(args: Array[String]): Unit = {
-
+    val t = IdFd[3]()
+    val u = IdFd[0]()
+    val test1 = t <*> u
+    val test2 = u <*> t
+    val test12 = compFreeCornering(test1,test2)
+    val freec = MSL2FC (test12)
+    val freec2 = FreeCornering.comp(freec, freec)
+    type T2 = eraseUnit[Fd[0] <*> (Bd[4] <*> (Fd[3] <*> Fd[0]))]
   }
 
   def test[N <: Int : toI](): Reals[N] = {

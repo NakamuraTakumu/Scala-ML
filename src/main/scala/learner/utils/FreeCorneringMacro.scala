@@ -4,9 +4,25 @@ import learner.utils.*
 import scala.collection.IndexedSeqView.Id
 import learner.utils.MSLens.Concat
 import learner.utils.MSLens.ActionT
+import learner.utils.FreeCornering.MSL2FC
 
 object FreeCorneringMacro{
   type I = Fd[0] | Bd[0]
+
+  def compImpl[A <: Corn : Type, B <: Corn : Type, C <: Corn : Type, Araw <: Corn: Type, B1raw <:Corn :Type,B2raw <:Corn :Type,Craw <:Corn :Type](using Quotes)(fc1: Expr[FreeCornering[A,B]], fc2 : Expr[FreeCornering[B,C]])={
+    val msl1 = '{(${fc1}.msl)}.asExprOf[MSLens[Araw, B1raw]]
+    val msl2 = '{(${fc2}.msl)}.asExprOf[MSLens[B2raw, Craw]]
+    val comped = compFreeCorneringImpl(msl1,msl2)
+    comped match{
+      case '{ $compmslt : MSLens[araw2, craw2]} => {
+        val ULrmed = removeULsImlp(compmslt)
+        ULrmed match{
+          case '{$uLrmmslt : MSLens[araw3, craw3]} => '{MSL2FC[araw3, craw3] (${uLrmmslt})}
+        }
+      }
+    }
+  }
+
   def compRec[a <: Dire : Type, b <:Dire : Type, c<:Dire : Type, as <: Corn : Type, bs1 <: Corn : Type, bs2 <: Corn : Type, cs <: Corn : Type](using Quotes)(msl1 : Expr[MSLens[a <*> as, b <*> bs1]], msl2 : Expr[MSLens[b <*> bs2, c <*> cs]])
   : Expr[MSLens[? <: Corn, ? <: Corn]]
   ={
@@ -19,21 +35,10 @@ object FreeCorneringMacro{
           val (rl, remain2) = ${g}.act(rm)
           (rl, FreeCornering.compFreeCornering(remain1,remain2))
         }}
-        // val t = Type.of[action.type]
-        // t match {
-        //   case '[Reals[`n`] => (Reals[`l`], MSLens[as2, cs2])] => '{MSLens[Fd[n] <*> as2, Fd[l] <*> cs2](${action.asExprOf[Reals[n] => (Reals[l], MSLens[as2, cs2])]})}.asExprOf[MSLens[a <*> ?, c <*> ?]]
-        // }
         val tpe = compFreeCorneringTypeFunc[Fd[n] <*> as, Fd[`m`] <*> bs1,Fd[`m`] <*> bs2, Fd[l] <*> cs]
         tpe match{
           case '[MSLens[tpea,tpeb]] => '{MSLens[tpea, tpeb](${action}.asInstanceOf[ActionT[tpea, tpeb]])}
         }
-        
-        // action match{
-        //   case '{ $ac : (Reals[`n`] => (Reals[`l`], MSLens[as2, cs2]))} => '{
-        //     MSLens[Fd[n] <*> as2, Fd[l] <*> cs2](${ac})
-        //   }
-        //   case '{$ac : a} => throw new Exception(s"${TypeRepr.of[a].show} : ${TypeRepr.of[n].show} : ${TypeRepr.of[l].show}") 
-        // }
       }
 
       case '{type m<:Int;($f : MSLens[Bd[n] <*> as, Bd[`m`] <*> bs1], $g : MSLens[Bd[`m`] <*> bs2, Bd[l] <*> cs])} => {
@@ -42,19 +47,10 @@ object FreeCorneringMacro{
           val (rn, remain1) = ${f}.act(rm)
           (rn, FreeCornering.compFreeCornering(remain1,remain2))
         }}
-        // action match{
-        //   case '{ $ac : (Reals[`l`] => (Reals[`n`], MSLens[as2, cs2]))} => '{
-        //     MSLens[Bd[n] <*> as2, Bd[l] <*> cs2](${ac})
-        //   }
-        // }
         val tpe = compFreeCorneringTypeFunc[Fd[n] <*> as, Fd[`m`] <*> bs1,Fd[`m`] <*> bs2, Fd[l] <*> cs]
         tpe match{
           case '[MSLens[tpea,tpeb]] => '{MSLens[tpea, tpeb](${action}.asInstanceOf[ActionT[tpea, tpeb]])}
         }
-        // val t = Type.of[action.type]
-        // t match {
-        //   case '[Reals[`l`] => (Reals[`n`], MSLens[as2, cs2])] => '{MSLens[Bd[n] <*> as2, Bd[l] <*> cs2](${action.asExprOf[Reals[l] => (Reals[n], MSLens[as2, cs2])]})}.asExprOf[MSLens[a <*> ?, c <*> ?]]
-        // }
       }
     }
   }
@@ -175,102 +171,59 @@ object FreeCorneringMacro{
     tpe match{
       case '[MSLens[a,c]] => out.asExprOf[MSLens[a,c]]
     }
-    //0.asInstanceOf
   }
 
-  // def insertFd(using Quotes)[n <:Int : Type, m <: Int: Type, remainA2<: Corn: Type, remainA<:Corn: Type, remainB<:Corn: Type](f : Expr[MSLens[Fd[n] <*> remainA, Fd[m] <*> remainB]])={
-
-  // }
-
-  // def skipInsertFd(using Quotes)[n <:Int : Type, m <: Int: Type, remainA2<: Corn: Type, remainA<:Corn: Type, remainB<:Corn: Type](f : Expr[MSLens[Fd[n] <*> remainA, Fd[m] <*> remainB]]): Expr[MSLens[Fd[n] <*> remainA2, ? <: Fd[m] <*> ? <: Corn]]={
-  //   val action = '{(x : Reals[n]) =>{
-  //     val (out, remain) = ${f}.act(x)
-  //     (out, FreeCornering.insertUnitLines[remainA,remainB,remainA2](remain))
-  //   }}
-  //   action match{
-  //     case '{${ac} : (Reals[`n`] => (Reals[`m`], MSLens[`remainA2`, remainB2]))} =>{
-  //       '{MSLens[Fd[n] <*> remainA2, Fd[m] <*> remainB2](${ac})}
-  //     }
+  // def removeULsTypeFunc[A <: Corn : Type, B <: Corn : Type](using Quotes): (Type[? <: Corn], Type[? <: Corn]) ={
+  //   Type.of[(A,B)] match{
+  //     case '[(Fd[0], Fd[0])] => (Type.of[Fd[0]],Type.of[Fd[0]])
+  //     case '[(Bd[0], Bd[0])] => (Type.of[Bd[0]],Type.of[Bd[0]])
+  //     case '[(Fd[0] <*> as, Fd[0] <*> bs)] => Type.of
   //   }
   // }
 
-  // def skipInsertBd(using Quotes)[n <:Int : Type, m <: Int: Type, remainA2<: Corn: Type, remainA<:Corn: Type, remainB<:Corn: Type](f : Expr[MSLens[Bd[n] <*> remainA, Bd[m] <*> remainB]]): Expr[MSLens[Bd[n] <*> remainA2, ? <: Bd[m] <*> ? <: Corn]]={
-  //   val action = '{(x : Reals[m]) =>{
-  //     val (out, remain) = ${f}.act(x)
-  //     (out, FreeCornering.insertUnitLines[remainA,remainB,remainA2](remain))
-  //   }}
-  //   action match{
-  //     case '{${ac} : (Reals[`m`] => (Reals[`n`], MSLens[`remainA2`, remainB2]))} =>{
-  //       '{MSLens[Bd[n] <*> remainA2, Bd[m] <*> remainB2](${ac})}
-  //     }
-  //   }
-  // }
+  type removeULsTypeFunc[A <: Corn, B <: Corn] <: MSLens[? <: Corn, ? <: Corn] = (A,B) match{
+    case (Fd[0], Fd[0]) => MSLens[A,B]
+    case (Bd[0], Bd[0]) => MSLens[A,B]
+    case (Fd[n], Fd[m]) => MSLens[A,B]
+    case (Bd[n], Bd[m]) => MSLens[A,B]
+    case (Fd[0] <*> as, Fd[0] <*> bs) => removeULsTypeFunc[as, bs]
+    case (Bd[0] <*> as, Bd[0] <*> bs) => removeULsTypeFunc[as, bs]
+    case (Fd[n] <*> as, Fd[m] <*> bs) => removeULsTypeFunc[as, bs] match {
+      case MSLens[as2, bs2] => MSLens[Fd[m] <*> as2, Fd[n] <*> bs2]
+    }
+    case (Bd[n] <*> as, Bd[m] <*> bs) => removeULsTypeFunc[as, bs] match {
+      case MSLens[as2, bs2] => MSLens[Bd[m] <*> as2, Bd[n] <*> bs2]
+    }
+  }
 
-  // def insertUnitLinesImpl[A <: Corn : Type, B <: Corn : Type, A2 <: Corn : Type](using Quotes)(msl : Expr[MSLens[A,B]]) : Expr[MSLens[A2, ? <: Corn]] ={
+  def removeULsImlp[A <: Corn : Type, B <: Corn : Type](using Quotes)(msl : Expr[MSLens[A,B]]): Expr[removeULsTypeFunc[A,B]] ={
+    val out = msl match{
+      case '{$f : MSLens[Fd[0], Fd[0]]} => msl
+      case '{$f : MSLens[Bd[0], Bd[0]]} => msl
+      case '{$f : MSLens[Fd[n], Fd[m]]} => msl
+      case '{$f : MSLens[Bd[n], Bd[m]]} => msl
+      case '{$f : MSLens[Fd[0] <*> as, Fd[0] <*> bs]} => '{${f}.act(Reals.empty)._2}
+      case '{$f : MSLens[Bd[0] <*> as, Bd[0] <*> bs]} => '{${f}.act(Reals.empty)._2}
+      case '{$f : MSLens[Fd[n] <*> as, Fd[m] <*> bs]} => {
+        val action = '{(x : Reals[n]) => {
+          val (output, remain) = ${f}.act(x)
+          (output, ${removeULsImlp('remain)})
+        }}
+        Type.of[removeULsTypeFunc[as, bs]] match {
+          case '[MSLens[as2, bs2]] => '{MSLens[Fd[n] <*> as2, Fd[n] <*> bs2](${action}.asInstanceOf[ActionT[Fd[n] <*> as2, Fd[n] <*> bs2]])}
+        }
+      }
+      case '{$f : MSLens[Bd[n] <*> as, Bd[m] <*> bs]} => {
+        val action = '{(x : Reals[m]) => {
+          val (output, remain) = ${f}.act(x)
+          (output, ${removeULsImlp('remain)})
+        }}
+        Type.of[removeULsTypeFunc[as, bs]] match {
+          case '[MSLens[as2, bs2]] => '{MSLens[Bd[n] <*> as2, Bd[n] <*> bs2](${action}.asInstanceOf[ActionT[Bd[n] <*> as2, Bd[n] <*> bs2]])}
+        }
+      }
+    }
+    out.asExprOf[removeULsTypeFunc[A,B]]
+  }
 
-  //   (Type.of[A2]) match{
-  //     case '[Fd[0] <*> remainA2] => msl match{ case '{$f : MSLens[Fd[0] <*> remainA, Fd[m] <*> remainB]}
-  //       => skipInsertFd[0,m,remainA2,remainA,remainB](f)
-  //     }
-  //     case '[Bd[0] <*> remainA2] => msl match{ case '{$f : MSLens[Bd[0] <*> remainA, Bd[m] <*> remainB]}
-  //       => skipInsertBd[0,m,remainA2,remainA,remainB](f)
-  //     }
-  //     case '[Fd[n] <*> remainA2] => msl match{ case '{$f : MSLens[Bd[`n`] <*> remainA, Bd[m] <*> remainB]}
-  //       => skipInsertBd[n,m,remainA2,remainA,remainB](f)
-  //     }
-  //     case '[Bd[n] <*> remainA2] => msl match{ case '{$f : MSLens[Bd[`n`] <*> remainA, Bd[m] <*> remainB]}
-  //       => skipInsertBd[n,m,remainA2,remainA,remainB](f)
-  //     }
-  //     case '[Fd[0] <*> remainA2] => msl match{ case '{$f : MSLens[Fd[n] <*> remainA, Fd[m] <*> remainB]}
-  //       => //skipInsertFd[0,m,remainA2,remainA,remainB](f)
-  //     }
-
-  //   }
-  //   0.asInstanceOf
-  // }
-
-  // def typesEqualImpl[A <: Corn : Type, B <: Corn : Type](using Quotes) : Expr[FreeCornEqual[A,B]] ={
-  //   import quotes.reflect.*
-  //   val tpeA = reduceTypeImpl[A]
-  //   val tpeB = reduceTypeImpl[B]
-  //   (tpeA, tpeB) match{
-  //     case ('[a], '[b]) => {
-  //       if(TypeRepr.of[a] =:= TypeRepr.of[b]){
-  //         '{FreeCornEqual.instance[A,B]}
-  //       }else{
-  //         report.errorAndAbort(s"not equal ${TypeRepr.of[A].show} and ${TypeRepr.of[B].show} which are reduced to ${TypeRepr.of[a].show} and ${TypeRepr.of[b].show}")
-  //       }
-  //     }
-  //     case (_, _) => report.errorAndAbort("error")
-  //   }
-  // }
-    
-  // def reduceTypeImpl[A <: Corn : Type](using Quotes) : Type[? <: Corn]={
-  //   import quotes.reflect.*
-  //   val tpe = Type.of[A]
-  //   tpe match{
-  //     case '[Fd[0] <*> remain] => reduceTypeImpl[remain]
-  //     case '[Bd[0] <*> remain] => reduceTypeImpl[remain]
-  //     // case '[Fd[n] <*> (Fd[m] <*> remain)] => IntEqualMacro.typeReduce(TypeRepr.of[n+m]).asType match{
-  //     //   case '[type nm <: Int; nm] => reduceTypeImpl[Fd[nm] <*> remain]
-  //     // }
-  //     // case '[Bd[n] <*> (Bd[m] <*> remain)] => IntEqualMacro.typeReduce(TypeRepr.of[n+m]).asType match{
-  //     //   case '[type nm <: Int; nm] => reduceTypeImpl[Bd[nm] <*> remain]
-  //     // }
-  //     case '[Fd[n] <*> (Bd[m] <*> remain)] => reduceTypeImpl[Bd[m] <*> remain] match{
-  //       case '[type bdmremain <: Corn; bdmremain] => Type.of[Fd[n] <*> bdmremain]
-  //     }
-  //     case '[Bd[n] <*> (Fd[m] <*> remain)] => reduceTypeImpl[Fd[m] <*> remain] match{
-  //       case '[type fdmremain <: Corn; fdmremain] => Type.of[Bd[n] <*> (fdmremain)]
-  //     }
-
-  //     case '[Fd[n] <*> Bd[m]] => tpe
-  //     case '[Bd[n] <*> Fd[m]] => tpe
-  //     case '[Fd[0]] => tpe
-  //     case '[Bd[0]] => Type.of[Fd[0]]
-  //     case '[Fd[n]] => tpe
-  //     case '[Bd[n]] => tpe
-  //     case _ => tpe 
-  //   }
-  // }
 }
