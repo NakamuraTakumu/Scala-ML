@@ -6,22 +6,18 @@ import scala.language.implicitConversions
 import scala.util.Random
 import learner.utils.given
 import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
-import learner.utils.MorC.actionT
+import learner.utils.*
+import learner.utils.MSLens.ActionT
 
-
-trait Lens[A <: Int, B <: Int](using toI[A], toI[B]) extends MorC[Fd[A] :|: Bd[A] :|: CUn,Fd[B] :|: Bd[B] :|: CUn]{
-  override def action: actionT[Fd[A] :|: Bd[A] :|: CUn,Fd[B] :|: Bd[B] :|: CUn] = (a : Reals[A]) => {
-    (g(a), 
-      new MorC[Bd[A] :|: CUn,Bd[B] :|: CUn] {
-        override def action: actionT[Bd[A] :|: CUn, Bd[B] :|: CUn] = (b : Reals[B]) => p(a,b)
-      }
-    )
+trait Lens[A <: Int, B <: Int](using toI[A], toI[B]) extends MSLens[Fd[A] <*> Bd[A], Fd[B] <*> Bd[B]]{
+  override def act: ActionT[Fd[A] <*> Bd[A], Fd[B] <*> Bd[B]] = (a : Reals[A]) => {
+    (g(a), MSLens[Bd[A],Bd[B]]((b : Reals[B]) => p(a,b)))
   }
-  def asMorC = this.asInstanceOf[MorC[Fd[A] :|: Bd[A] :|: CUn,Fd[B] :|: Bd[B] :|: CUn]]
+  def asMorC : MSLens[Fd[A] <*> Bd[A], Fd[B] <*> Bd[B]] = this
   
-  def g(a: Reals[A]): Reals[B] = action(a)._1
+  def g(a: Reals[A]): Reals[B] = act(a)._1
 
-  def p(a: Reals[A], b: Reals[B]): Reals[A] = action(a)._2.action(b) 
+  def p(a: Reals[A], b: Reals[B]): Reals[A] = act(a)._2.act(b) 
 
   inline def >>[B2 <: Int : toI, C <: Int : toI](lbc: Lens[B2, C])(using B =%= B2)= LensComp(this, lbc.conversion[B, C])
   inline def >>[C <: Int : toI](lbc: Lens[B, C])= LensComp(this, lbc)
@@ -44,8 +40,9 @@ case class ParaLensObv[A <: Int : toI, B <: Int : toI](lab: Lens[A, B]) extends 
 }
 
 case class LensMonProd[A <: Int : toI, B <: Int : toI, C <: Int : toI, D <: Int : toI](lab: Lens[A, B], lcd: Lens[C, D]) extends Lens[A + C, B + D] {
-  override def action: actionT[Fd[A + C] :|: Bd[A + C] :|: CUn, Fd[B + D] :|: Bd[B + D] :|: CUn] = MorC.laminate(lab,lcd).action
+  override def act: ActionT[Fd[A + C] <*> Bd[A + C], Fd[B + D] <*> Bd[B + D]] = MSLens.laminateMSLens(lab,lcd).act
 }
+
 case class LensComp[A <: Int : toI, B <: Int : toI, C <: Int : toI](lab: Lens[A, B], lbc: Lens[B, C]) extends Lens[A, C] {
-  override def action: actionT[Fd[A] :|: Bd[A] :|: CUn, Fd[C] :|: Bd[C] :|: CUn] = MorC.comp(lab, lbc).action
+  override def act: ActionT[Fd[A] <*> Bd[A], Fd[C] <*> Bd[C]] = MSLens.compMSLens(lab, lbc).act
 }

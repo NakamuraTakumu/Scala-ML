@@ -3,25 +3,25 @@ package learner.lens
 import learner.lens.Lens
 import learner.utils.*
 import learner.utils.given
-import learner.utils.MorC.actionT
+import learner.utils.MSLens.ActionT
 
-trait ParaLens[P <: Int : toI, A <: Int : toI, B <: Int : toI] extends MorC[Fd[P+A] :|: Bd[P+A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] {
+trait ParaLens[P <: Int : toI, A <: Int : toI, B <: Int : toI] extends MSLens[Fd[P+A] <*> Bd[P+A], Fd[B] <*> Bd[B]] {
   type paramT = P
   type inputT = A
   type outputT = B
 
   def paramLength: Int = toI[P]
 
-  def g(p: Reals[P], a: Reals[A]): Reals[B] = action.apply(p++a)._1
+  def g(p: Reals[P], a: Reals[A]): Reals[B] = act.apply(p++a)._1
 
-  def p(p: Reals[P], a: Reals[A], b: Reals[B]): (Reals[P], Reals[A]) = action.apply(p++a)._2.action.apply(b).split[P,A]
+  def p(p: Reals[P], a: Reals[A], b: Reals[B]): (Reals[P], Reals[A]) = act.apply(p++a)._2.act.apply(b).split[P,A]
 
-  def asMorC : MorC[Fd[P+A] :|: Bd[P+A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = this
+  def asMorC : MSLens[Fd[P+A] <*> Bd[P+A], Fd[B] <*> Bd[B]] = this
 
   def asLens : Lens[P+A, B] = {
-    val morc: MorC[Fd[P + A] :|: Bd[P + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = asMorC
+    val msl: MSLens[Fd[P+A] <*> Bd[P+A], Fd[B] <*> Bd[B]] = asMorC
     new Lens[P+A, B] {
-      override def action: actionT[Fd[P + A] :|: Bd[P + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = morc.action
+      override def act: ActionT[Fd[P + A] <*> Bd[P + A], Fd[B] <*> Bd[B]] = msl.act
     }
   }
 
@@ -29,10 +29,10 @@ trait ParaLens[P <: Int : toI, A <: Int : toI, B <: Int : toI] extends MorC[Fd[P
   : Conversion[ParaLens[P, A, B], ParaLens[P2, A2, B2]] with
     def apply(l: ParaLens[P, A, B]): ParaLens[P2, A2, B2] = l.asInstanceOf[ParaLens[P2, A2, B2]]
 
-  override def action: actionT[Fd[P + A] :|: Bd[P + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = (pa : Reals[P+A]) => {
+  override def act: ActionT[Fd[P+A] <*> Bd[P+A], Fd[B] <*> Bd[B]] = (pa : Reals[P+A]) => {
     val (param, a) = pa.split[P,A]
-    (g(param,a), new MorC[Bd[P+A] :|: CUn, Bd[B] :|: CUn] {
-      override def action: actionT[Bd[P+A] :|: CUn, Bd[B] :|: CUn] = (b : Reals[B]) => {
+    (g(param,a), new MSLens[Bd[P+A], Bd[B]] {
+      override def act: ActionT[Bd[P+A], Bd[B]] = (b : Reals[B]) => {
         val (param2, a2) = p(param,a,b)
         param2 ++ a2
       }
@@ -60,24 +60,24 @@ trait ParaLens[P <: Int : toI, A <: Int : toI, B <: Int : toI] extends MorC[Fd[P
 }
 
 case class ParaLensComp[A <: Int : toI, B <: Int : toI, C <: Int : toI, P <: Int : toI, Q <: Int : toI](lab: ParaLens[P, A, B], lbc: ParaLens[Q, B, C]) extends ParaLens[Q + P, A, C] {
-  override def action: actionT[Fd[Q + P + A] :|: Bd[Q + P + A] :|: CUn, Fd[C] :|: Bd[C] :|: CUn] = {
+  override def act: ActionT[Fd[Q + P + A] <*> Bd[Q + P + A], Fd[C] <*> Bd[C]] = {
     val pre = LensId[Q]() <*> lab.asLens
     val comp = pre >> lbc.asLens
-    comp.conversion.action
+    comp.conversion.act
   }
 }
 
 case class ParaLensMonProd[A <: Int : toI, B <: Int : toI, C <: Int : toI, D <: Int : toI, P <: Int : toI, Q <: Int : toI](lab: ParaLens[P, A, B], lcd: ParaLens[Q, C, D]) extends ParaLens[P + Q, A + C, B + D] {
-  override def action: actionT[Fd[P + Q + (A + C)] :|: Bd[P + Q + (A + C)] :|: CUn, Fd[B + D] :|: Bd[B + D] :|: CUn] = {
+  override def act: ActionT[Fd[P + Q + (A + C)] <*> Bd[P + Q + (A + C)], Fd[B + D] <*> Bd[B + D]] = {
     val prod = lab.asLens <*> lcd.asLens
     val swapper = LensId[P]() <*> LensSwap[Q,A]() <*> LensId[C]()
-    (swapper >> prod).conversion.action
+    (swapper >> prod).conversion.act
   }
 }
 
 case class ParaLensReparam[Q <: Int : toI, P <: Int : toI, A <: Int : toI, B <: Int : toI](lab: ParaLens[P, A, B], lens: Lens[Q, P]) extends ParaLens[Q, A, B] {
-  override def action : actionT[Fd[Q + A] :|: Bd[Q + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = {
+  override def act : ActionT[Fd[Q + A] <*> Bd[Q + A], Fd[B] <*> Bd[B]] = {
     val pre = lens <*> LensId[A]()
-    (pre >> lab).action
+    (pre >> lab).act
   }
 }

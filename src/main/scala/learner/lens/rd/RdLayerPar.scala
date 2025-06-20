@@ -9,15 +9,15 @@ import learner.utils.{given_toI_*, given_toI_+, given_toI_N}
 
 import scala.util.Random
 
-case class RdLayerPar[B <: Int : toI, N <: Int : toI, M <: Int : toI](act : Activation) extends ParaLens[M + (N * M), B * N, B * M] {
+case class RdLayerPar[B <: Int : toI, N <: Int : toI, M <: Int : toI](acti : Activation) extends ParaLens[M + (N * M), B * N, B * M] {
   val batch = toI[B]
   val n = toI[N]
   val m = toI[M]
 
-  override def action = (inputs : Reals[M + (N * M) + (B * N)]) => {
+  override def act = (inputs : Reals[M + (N * M) + (B * N)]) => {
     val (params, inputvec) = inputs.split[M + (N * M),  (B * N)]
     val (paramvec, parammat) = params.split[M, N * M]
-    val mode = act match
+    val mode = acti match
       case Activation.None => Array(0)
       case Activation.ReLU => Array(1)
       case Activation.Tanh => Array(2)
@@ -34,8 +34,8 @@ case class RdLayerPar[B <: Int : toI, N <: Int : toI, M <: Int : toI](act : Acti
     val prediction = kernelGet.res.clone()
     val affine = kernelGet.res_affine.clone()
 
-    (Reals(prediction*), new MorC[Bd[M + (N * M)+ B * N] :|: CUn, Bd[B * M] :|: CUn]{
-      override def action = (answer : Reals[B*M]) =>{
+    (Reals(prediction*), new MSLens[Bd[M + (N * M)+ B * N], Bd[B * M]]{
+      override def act = (answer : Reals[B*M]) =>{
         val kernelPut = KernelLayerParPut(batch, n, m)
         kernelPut.affined = affine
         kernelPut.mode = mode

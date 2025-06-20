@@ -33,8 +33,8 @@ trait Learner[P <: Int : toI, N <: Int : toI, M <: Int : toI, T <: Learner[P, N,
 
   def training(input: Reals[N], answer: Reals[M], times: Int): (T, Double) = {
     val starttime = System.currentTimeMillis
-    val (prediction, remain) = this.action(getParam ++ input)
-    val (newparams, newinput) = remain.action(answer).split[P,N]
+    val (prediction, remain) = this.act(getParam ++ input)
+    val (newparams, newinput) = remain.act(answer).split[P,N]
     val endtime = System.currentTimeMillis
     val loss_d = lossFunc(prediction, answer) / toI[M]
     new Thread() {

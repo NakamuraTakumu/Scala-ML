@@ -19,6 +19,7 @@ import scala.Tuple
 import scala.annotation.targetName
 import scala.util.Random
 import scala.reflect.ClassTag
+import learner.utils.MSLens.ActionT
 
 type losslens = ForallInt[({type H[A <: Int] = LossLens[A]})#H]
 
@@ -26,11 +27,8 @@ type optimlens[S[_ <: Int] <: Int] = ForallInt[({type H[A <: Int] = OptimizerLen
 class GDLearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val loss_inv : losslens,  val optim: optimlens[S])(using m: MonoidalF[S]) {
   case class GDLearner[P <: Int : toI, N <: Int : toI, M <: Int : toI](arch: ParaLens[P, N, M], params: Reals[S[P]], paraGen: Random => Reals[P]) extends Learner[S[P],N, M, GDLearner[P,N,M]] {
     // val logger = LoggerFactory.getLogger(Learner.getClass)
-
     override def getParam : Reals[S[P]] = params
     override def setParam(newparam: Reals[S[P]]) : GDLearner[P, N, M] = new GDLearner[P, N, M](arch, newparam, paraGen)
-
-
     override def initialize_param(random: Random): GDLearner[P, N, M] ={
       GDLearner(arch, (getOptimizerLens.generateInitialState() ++ paraGen(random)).asInstanceOf[Reals[S[P]]], paraGen)
     }
@@ -68,10 +66,7 @@ class GDLearnerBuilder[S[_ <: Int] <: Int](val loss: losslens, val loss_inv : lo
         (optim.apply[Q].generateInitialState() ++ lens.propagateInitialParam(getOnlyParam)).asInstanceOf[Reals[S[Q]]],
         x => lens.propagateInitialParam(paraGen(x)))
     }
-
-    override def g(p: Reals[S[P]], a: Reals[N]): Reals[M] = learning_algo.g(p, a)
-    
-    override def p(p: Reals[S[P]], a: Reals[N], b: Reals[M]): (Reals[S[P]], Reals[N]) = learning_algo.p(params, a, b)
+    override def act: ActionT[Fd[S[P] + N] <*> Bd[S[P] + N], Fd[M] <*> Bd[M]] = learning_algo.act
 
     def testAutomaticDiff(delta: Double, input: Reals[N], answer: Reals[M]): Unit = {
       val auto_diff = arch >> loss.apply[M].toPara

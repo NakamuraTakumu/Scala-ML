@@ -1,6 +1,7 @@
 package learner.utils
 
 import scala.quoted.*
+import learner.utils.MacroUtil.* 
 
 def Int2IdxImpl[N <: Int : Type](using Quotes)(i: Expr[Int]): Expr[Idx[N]] = {
   import quotes.reflect.*

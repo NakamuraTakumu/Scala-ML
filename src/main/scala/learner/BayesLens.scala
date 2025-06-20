@@ -1,12 +1,11 @@
 package learner
 import learner.lens.ParaLens
-import learner.utils.MorC.actionT
 import learner.utils.*
 import learner.utils.given
 import learner.BayesLearner.*
 import scala.util.Random
 import learner.utils.SizedArray.create
-
+import learner.utils.MSLens.ActionT
 
 type Stoc[A<: Int, B<: Int] = Reals[B*A]
 type <**>[A<: Int, B<: Int] = A * B
@@ -19,12 +18,12 @@ class BayesLearner[P <:Int : toI, N<: Int : toI, M <: Int : toI](arch : Stoc[P*N
 }
 
 case class BayesLens [P <:Int : toI, A<: Int : toI, B <: Int : toI](arch : Stoc[P*A,B]) extends ParaLens[P,A,B] {
-  override def action: actionT[Fd[P + A] :|: Bd[P + A] :|: CUn, Fd[B] :|: Bd[B] :|: CUn] = (pa: Reals[P+A]) =>{
+  override def act: ActionT[Fd[P + A] <*> Bd[P + A], Fd[B] <*> Bd[B]] = (pa: Reals[P+A]) =>{
     val (p,a) = pa.split[P,A]
     val pa_join : Stoc[1, P <**> A] = join[P,A](p,a)
     val (pred, inv) = bayesianInv(pa_join, arch)
-    (pred, new MorC[Bd[P + A] :|: CUn, Bd[B] :|: CUn]{
-      override def action: actionT[Bd[P + A] :|: CUn, Bd[B] :|: CUn] = (b : Reals[B]) =>{
+    (pred, new MSLens[Bd[P + A], Bd[B]]{
+      override def act: ActionT[Bd[P + A], Bd[B]] = (b : Reals[B]) =>{
         val observation:Stoc[1,B] = b
         val posterior = comp[1,B,P <**> A](b, inv)
         val posterior_p = comp(posterior, marginalL[P,A])
@@ -55,8 +54,8 @@ object TestBayes extends App{
     val param_true_input : Stoc[1, P <**> A] = join[P,A](true_param, input)
 
     val answer : Stoc[1, B] = comp(param_true_input, arch)
-    val (pred, remain) = learner.action(param ++ input)
-    val mod_param_input = remain.action(answer)
+    val (pred, remain) = learner.act(param ++ input)
+    val mod_param_input = remain.act(answer)
     val (mod_param, mod_input) = mod_param_input.split[P,A]
     param = mod_param
     println(s"param : $param")
